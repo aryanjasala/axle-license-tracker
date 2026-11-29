@@ -100,11 +100,11 @@ final class Parts {
 	 */
 	public static function confirm( string $id, string $trigger, string $title, string $text, string $action, array $fields, string $submit ): void {
 		printf(
-			'<button type="button" class="button-link alc-confirm-trigger" data-alc-confirm="%1$s" aria-controls="%1$s" aria-expanded="false" hidden>%2$s</button>',
+			'<button type="button" class="button-link axle-license-confirm-trigger" data-axle-license-confirm="%1$s" aria-controls="%1$s" aria-expanded="false" hidden>%2$s</button>',
 			esc_attr( $id ),
 			esc_html( $trigger )
 		);
-		printf( '<div class="axle-confirm axle-confirm--danger alc-confirm" id="%1$s" role="group" aria-labelledby="%1$s-text" tabindex="-1">', esc_attr( $id ) );
+		printf( '<div class="axle-confirm axle-confirm--danger axle-license-confirm" id="%1$s" role="group" aria-labelledby="%1$s-text" tabindex="-1">', esc_attr( $id ) );
 		printf( '<p id="%1$s-text"><strong>%2$s</strong> %3$s</p>', esc_attr( $id ), esc_html( $title ), esc_html( $text ) );
 		printf( '<form method="post" action="%s" class="axle-actions"><input type="hidden" name="action" value="%s">', self::post_url(), esc_attr( $action ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- post_url() escapes.
 		self::nonce( $action );
@@ -112,7 +112,7 @@ final class Parts {
 			printf( '<input type="hidden" name="%s" value="%s">', esc_attr( (string) $name ), esc_attr( (string) $value ) );
 		}
 		printf( '<button type="submit" class="button axle-button--danger">%s</button> ', esc_html( $submit ) );
-		printf( '<button type="button" class="button alc-confirm-cancel" data-alc-confirm-cancel="%s" hidden>%s</button>', esc_attr( $id ), esc_html__( 'Cancel', 'axle-license-tracker' ) );
+		printf( '<button type="button" class="button axle-license-confirm-cancel" data-axle-license-confirm-cancel="%s" hidden>%s</button>', esc_attr( $id ), esc_html__( 'Cancel', 'axle-license-tracker' ) );
 		echo '</form></div>';
 	}
 
@@ -131,7 +131,7 @@ final class Parts {
 
 		$cycles = Page::cycles();
 
-		return esc_html( Details::from_minor( $minor, $currency ) . ' ' . $currency ) . ( '' !== $cycle ? ' <span class="alc-muted">/ ' . esc_html( $cycles[ $cycle ] ?? $cycle ) . '</span>' : '' );
+		return esc_html( Details::from_minor( $minor, $currency ) . ' ' . $currency ) . ( '' !== $cycle ? ' <span class="axle-license-muted">/ ' . esc_html( $cycles[ $cycle ] ?? $cycle ) . '</span>' : '' );
 	}
 
 	/**
@@ -152,7 +152,7 @@ final class Parts {
 			),
 			MINUTE_IN_SECONDS
 		);
-		wp_safe_redirect( Page::url( array_merge( $args, array( 'alc_notice' => 'custom' ) ) ) );
+		wp_safe_redirect( Page::url( array_merge( $args, array( 'axle_license_notice' => 'custom' ) ) ) );
 		exit;
 	}
 

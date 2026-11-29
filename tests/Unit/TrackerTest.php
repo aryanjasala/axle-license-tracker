@@ -7,7 +7,6 @@
 
 namespace AryanX\Axle\LicenseTracker\Tests\Unit;
 
-use AryanX\Axle\LicenseTracker\Abilities;
 use AryanX\Axle\LicenseTracker\Bundles;
 use AryanX\Axle\LicenseTracker\Classifier;
 use AryanX\Axle\LicenseTracker\Details;
@@ -32,7 +31,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 
 /**
- * Covers Tracker, Reminders, Report, Export, Privacy, SiteHealth and the ability helpers.
+ * Covers Tracker, Reminders, Report, Export, Privacy, SiteHealth and the expiring list.
  */
 final class TrackerTest extends LicenseTestCase {
 
@@ -154,8 +153,8 @@ final class TrackerTest extends LicenseTestCase {
 
 		$tracker = $this->tracker();
 		$tracker->sync();
-		$this->assertSame( 'expired', $this->licenses->meta( 'plugin:lapsed/lapsed.php', '_alc_state' ) );
-		$this->assertSame( 'ok', $this->licenses->meta( 'plugin:good/good.php', '_alc_risk' ) );
+		$this->assertSame( 'expired', $this->licenses->meta( 'plugin:lapsed/lapsed.php', '_axle_license_state' ) );
+		$this->assertSame( 'ok', $this->licenses->meta( 'plugin:good/good.php', '_axle_license_risk' ) );
 		$this->assertSame( 0, $this->licenses->find( 'plugin:hello.php' ) );
 
 		// Nothing changed: only the detected action again.
@@ -234,7 +233,7 @@ final class TrackerTest extends LicenseTestCase {
 			),
 			$sent
 		);
-		$this->assertContains( 'renewal:' . gmdate( 'Y-m-d', time() + 7 * DAY_IN_SECONDS ) . ':30', $this->licenses->meta( 'plugin:good/good.php', '_alc_reminders_sent' ) );
+		$this->assertContains( 'renewal:' . gmdate( 'Y-m-d', time() + 7 * DAY_IN_SECONDS ) . ':30', $this->licenses->meta( 'plugin:good/good.php', '_axle_license_reminders_sent' ) );
 
 		// The second run sends nothing.
 		$this->assertSame( array(), $reminders->run( false ) );
@@ -283,9 +282,31 @@ final class TrackerTest extends LicenseTestCase {
 		$this->assertStringContainsString( '"\'=HYPERLINK(""x"")"', $csv );
 		$this->assertStringNotContainsString( 'GOOD-KEY', $csv . ( new Export( $report ) )->render( 'json' ) );
 
-		$expiring = Abilities::expiring( $tracker->tracked(), 30 );
+		// The REST answer a hub reads: states, dates, costs and fingerprints only,
+		// whatever the report filter adds.
+		Filters\expectApplied( 'axle_license_tracker_report' )->andReturnUsing(
+			static function ( array $data ) {
+				$data['secret']                  = 'GOOD-KEY';
+				$data['components'][0]['key']    = 'GOOD-KEY';
+				$data['components'][0]['owner']  = 'Priya';
+				$data['components'][0]['sources'] = array( 'owner' => 'manual' );
+				return $data;
+			}
+		);
+		$remote = $report->remote();
+		$this->assertSame( array( 'site', 'name', 'generated', 'plugin', 'totals', 'components' ), array_keys( $remote ) );
+		$this->assertCount( 2, $remote['components'] );
+		foreach ( $remote['components'] as $component ) {
+			$this->assertSame( array(), array_diff( array_keys( $component ), Report::REMOTE_FIELDS ) );
+		}
+		$this->assertSame( 'USD', $remote['components'][0]['currency'] ?? $remote['components'][1]['currency'] );
+		$json = (string) wp_json_encode( $remote );
+		$this->assertStringNotContainsString( 'GOOD-KEY', $json );
+		$this->assertStringNotContainsString( 'Priya', $json );
+
+		$expiring = Report::expiring( $tracker->tracked(), 30 );
 		$this->assertSame( array( 'plugin:lapsed/lapsed.php', 'plugin:good/good.php' ), array_column( $expiring, 'id' ) );
-		$this->assertSame( array( 'plugin:lapsed/lapsed.php' ), array_column( Abilities::expiring( $tracker->tracked(), 2 ), 'id' ) );
+		$this->assertSame( array( 'plugin:lapsed/lapsed.php' ), array_column( Report::expiring( $tracker->tracked(), 2 ), 'id' ) );
 	}
 
 	public function test_privacy_export_and_erase(): void {
@@ -302,8 +323,8 @@ final class TrackerTest extends LicenseTestCase {
 		$this->assertSame( array(), $privacy->export( 'someone@example.com' )['data'] );
 
 		$this->assertTrue( $privacy->erase( 'buyer@example.com' )['items_removed'] );
-		$this->assertSame( '', $this->licenses->meta( 'plugin:good/good.php', '_alc_account_email' ) );
-		$this->assertSame( 'Buyer', $this->licenses->meta( 'plugin:good/good.php', '_alc_owner' ) );
+		$this->assertSame( '', $this->licenses->meta( 'plugin:good/good.php', '_axle_license_account_email' ) );
+		$this->assertSame( 'Buyer', $this->licenses->meta( 'plugin:good/good.php', '_axle_license_owner' ) );
 	}
 
 	public function test_site_health(): void {

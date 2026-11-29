@@ -10,7 +10,7 @@ namespace AryanX\Axle\LicenseTracker;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The capability for the screen, the actions and the abilities, and the one
+ * The capability for the screen and the actions, and the one
  * for the read-only report a hub site fetches.
  */
 final class Capability {

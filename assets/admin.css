@@ -1,125 +1,125 @@
 /* Axle License Tracker: layout that only this plugin needs. Plugins > Licenses, the Plugins column and the dashboard widget. */
-.alc-pills {
+.axle-license-pills {
 	display: inline-flex;
 	gap: 4px;
 	flex-wrap: wrap;
 }
 
-.alc-pill-link {
+.axle-license-pill-link {
 	text-decoration: none;
 }
 
-.alc-wrap .alc-inline-form {
+.axle-license-wrap .axle-license-inline-form {
 	display: inline;
 }
 
-.alc-filters {
+.axle-license-filters {
 	margin: 8px 0 12px;
 	clear: both;
 	padding-top: 8px;
 }
 
-.alc-table td {
+.axle-license-table td {
 	vertical-align: top;
 }
 
-.alc-table .column-name {
+.axle-license-table .column-name {
 	width: 30%;
 }
 
-.alc-table .column-cost,
-.alc-table .column-renews {
+.axle-license-table .column-cost,
+.axle-license-table .column-renews {
 	width: 11%;
 }
 
-.alc-table .row-actions span {
+.axle-license-table .row-actions span {
 	white-space: nowrap;
 }
 
 /* Core shows row actions on hover; below 783 px there is no hover on a phone or a narrow window, so show them. */
 @media screen and (max-width: 782px) {
-	.alc-table .row-actions {
+	.axle-license-table .row-actions {
 		position: static;
 	}
 
-	.alc-table .column-name,
-	.alc-table .column-cost,
-	.alc-table .column-renews {
+	.axle-license-table .column-name,
+	.axle-license-table .column-cost,
+	.axle-license-table .column-renews {
 		width: auto;
 	}
 }
 
-.alc-table .alc-meta {
+.axle-license-table .axle-license-meta {
 	display: inline-block;
 	margin-top: 2px;
 }
 
-.alc-more {
+.axle-license-more {
 	margin-top: 12px;
 	border-top: 1px solid var(--axle-line, #dcdcde);
 	padding-top: 12px;
 }
 
-.alc-more > summary {
+.axle-license-more > summary {
 	cursor: pointer;
 	font-weight: 600;
 	padding: 4px 0;
 }
 
-.alc-renewed-notice .alc-renewed-link {
+.axle-license-renewed-notice .axle-license-renewed-link {
 	margin-left: 8px;
 	vertical-align: baseline;
 }
 
-.alc-blocked-update {
+.axle-license-blocked-update {
 	display: block;
 	margin-top: 4px;
 }
 
-.alc-muted {
+.axle-license-muted {
 	color: var(--axle-muted);
 	font-size: 12px;
 }
 
-.alc-src {
+.axle-license-src {
 	color: var(--axle-muted);
 	font-size: 11px;
 	font-style: italic;
 }
 
-.alc-warn {
+.axle-license-warn {
 	color: var(--axle-warning-text);
 	font-size: 12px;
 }
 
-.alc-ignored td {
+.axle-license-ignored td {
 	opacity: 0.85;
 }
 
-.alc-detected {
+.axle-license-detected {
 	max-width: 900px;
 }
 
-.alc-error {
+.axle-license-error {
 	color: var(--axle-error-text);
 	margin: 4px 0 0;
 }
 
-.alc-edit input[aria-invalid="true"],
-.alc-edit select[aria-invalid="true"] {
+.axle-license-edit input[aria-invalid="true"],
+.axle-license-edit select[aria-invalid="true"] {
 	border-color: var(--axle-error-line);
 }
 
-#dashboard-widgets .alc-widget li > a {
+#dashboard-widgets .axle-license-widget li > a {
 	text-decoration: underline;
 }
 
-.alc-widget h3 {
+.axle-license-widget h3 {
 	margin: 12px 0 6px;
 	font-weight: 600;
 }
 
-.alc-widget ul {
+.axle-license-widget ul {
 	margin: 0;
 }
 
@@ -127,56 +127,56 @@
 	width: 13em;
 }
 
-.alc-edit .alc-short {
+.axle-license-edit .axle-license-short {
 	width: 11em;
 }
 
-.alc-wrap .alc-spinner {
+.axle-license-wrap .axle-license-spinner {
 	float: none;
 	margin: 0 0 0 4px;
 }
 
-.alc-wrap .alc-plain-list {
+.axle-license-wrap .axle-license-plain-list {
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-.alc-wrap .alc-plain-list li {
+.axle-license-wrap .axle-license-plain-list li {
 	margin: 0 0 4px;
 }
 
-.alc-wrap .alc-hub-form .alc-short,
-.alc-wrap .alc-feed-url {
+.axle-license-wrap .axle-license-hub-form .axle-license-short,
+.axle-license-wrap .axle-license-feed-url {
 	max-width: 100%;
 }
 
 /* Screen-reader text is absolutely positioned. In a scroll box that is not positioned it escapes the box
    and widens the page on WordPress 6.6, so the box is the containing block. */
-.alc-wrap .axle-scroll {
+.axle-license-wrap .axle-scroll {
 	position: relative;
 }
 
-.alc-wrap .alc-confirm[hidden],
-.alc-wrap [hidden] {
+.axle-license-wrap .axle-license-confirm[hidden],
+.axle-license-wrap [hidden] {
 	display: none;
 }
 
-.alc-wrap .alc-sites-table .axle-confirm {
+.axle-license-wrap .axle-license-sites-table .axle-confirm {
 	margin: var(--axle-space) 0 0;
 }
 
-.alc-wrap .alc-steps-dismiss {
+.axle-license-wrap .axle-license-steps-dismiss {
 	margin: calc(var(--axle-space) * 2) 0 0;
 }
 
-.alc-wrap .alc-feed-actions {
+.axle-license-wrap .axle-license-feed-actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--axle-space);
 	align-items: flex-start;
 }
 
-.alc-wrap .alc-left-out h3 {
+.axle-license-wrap .axle-license-left-out h3 {
 	margin: calc(var(--axle-space) * 2) 0 var(--axle-space);
 }

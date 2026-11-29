@@ -34,7 +34,7 @@
 	}
 
 	function costs() {
-		document.querySelectorAll( '.alc-wrap .alc-cost[data-minor]' ).forEach( function ( cell ) {
+		document.querySelectorAll( '.axle-license-wrap .axle-license-cost[data-minor]' ).forEach( function ( cell ) {
 			cell.textContent = formatCost( Number( cell.getAttribute( 'data-minor' ) ), cell.getAttribute( 'data-currency' ), Number( cell.getAttribute( 'data-decimals' ) ) );
 		} );
 	}
@@ -44,8 +44,8 @@
 		if ( ! h ) {
 			return;
 		}
-		document.querySelectorAll( '.alc-table tr[data-component]' ).forEach( function ( tr ) {
-			var box = tr.querySelector( '.alc-row-actions' );
+		document.querySelectorAll( '.axle-license-table tr[data-component]' ).forEach( function ( tr ) {
+			var box = tr.querySelector( '.axle-license-row-actions' );
 			if ( ! box ) {
 				return;
 			}
@@ -115,7 +115,7 @@
 
 	/** Reads the notice that says what just happened. */
 	function notices() {
-		var notice = document.querySelector( '.alc-notice' );
+		var notice = document.querySelector( '.axle-license-notice' );
 		if ( notice ) {
 			announce( notice.textContent.replace( /\s+/g, ' ' ).trim(), 'notice' );
 		}
@@ -127,9 +127,9 @@
 	 */
 	function confirms() {
 		var h = hooks();
-		document.querySelectorAll( '.alc-confirm' ).forEach( function ( box ) {
-			var trigger = document.querySelector( '[data-alc-confirm="' + box.id + '"]' );
-			var cancel = box.querySelector( '[data-alc-confirm-cancel]' );
+		document.querySelectorAll( '.axle-license-confirm' ).forEach( function ( box ) {
+			var trigger = document.querySelector( '[data-axle-license-confirm="' + box.id + '"]' );
+			var cancel = box.querySelector( '[data-axle-license-confirm-cancel]' );
 			if ( ! trigger || ! cancel ) {
 				return;
 			}
@@ -163,7 +163,7 @@
 
 	/** A form that fetches other sites takes a while: show it is working. */
 	function busyForms() {
-		document.querySelectorAll( 'form[data-alc-busy]' ).forEach( function ( form ) {
+		document.querySelectorAll( 'form[data-axle-license-busy]' ).forEach( function ( form ) {
 			form.addEventListener( 'submit', function () {
 				var spinner = form.querySelector( '.spinner' );
 				if ( spinner ) {
@@ -176,15 +176,15 @@
 						button.disabled = true;
 					}, 0 );
 				} );
-				announce( form.getAttribute( 'data-alc-busy' ), 'busy' );
+				announce( form.getAttribute( 'data-axle-license-busy' ), 'busy' );
 			} );
 		} );
 	}
 
 	/** Copy buttons for the calendar link. */
 	function copyButtons() {
-		document.querySelectorAll( '[data-alc-copy]' ).forEach( function ( button ) {
-			var field = document.getElementById( button.getAttribute( 'data-alc-copy' ) );
+		document.querySelectorAll( '[data-axle-license-copy]' ).forEach( function ( button ) {
+			var field = document.getElementById( button.getAttribute( 'data-axle-license-copy' ) );
 			if ( ! field ) {
 				return;
 			}
@@ -206,6 +206,21 @@
 		} );
 	}
 
+	/**
+	 * Notices that stay dismissed: the close button also sends the dismiss link
+	 * (admin-post.php with a nonce), as the link in the notice does without JavaScript.
+	 */
+	function dismissibles() {
+		document.querySelectorAll( '.notice[data-axle-license-dismiss]' ).forEach( function ( notice ) {
+			notice.addEventListener( 'click', function ( event ) {
+				if ( ! event.target.closest( '.notice-dismiss' ) || ! window.fetch ) {
+					return;
+				}
+				window.fetch( notice.getAttribute( 'data-axle-license-dismiss' ), { credentials: 'same-origin', redirect: 'manual' } );
+			} );
+		} );
+	}
+
 	function init() {
 		costs();
 		rowActions();
@@ -214,6 +229,7 @@
 		confirms();
 		busyForms();
 		copyButtons();
+		dismissibles();
 	}
 
 	if ( 'loading' === document.readyState ) {

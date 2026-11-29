@@ -95,13 +95,13 @@ class Privacy implements Service {
 			foreach ( $fields as $field ) {
 				$items[] = array(
 					'name'  => 'saved_by' === $field ? __( 'Details saved by', 'axle-license-tracker' ) : ( 'owner_email' === $field ? __( 'Owner email', 'axle-license-tracker' ) : __( 'Account email', 'axle-license-tracker' ) ),
-					'value' => 'saved_by' === $field ? (string) $email : (string) $this->licenses->meta( $component, '_alc_' . $field, '' ),
+					'value' => 'saved_by' === $field ? (string) $email : (string) $this->licenses->meta( $component, '_axle_license_' . $field, '' ),
 				);
 			}
 			$data[] = array(
 				'group_id'    => 'axle-license-tracker',
 				'group_label' => __( 'License details', 'axle-license-tracker' ),
-				'item_id'     => 'alc-' . md5( $component ),
+				'item_id'     => 'axle-license-' . md5( $component ),
 				'data'        => $items,
 			);
 		}
@@ -124,7 +124,7 @@ class Privacy implements Service {
 		$removed = false;
 		foreach ( $this->matches( (string) $email ) as $component => $fields ) {
 			foreach ( $fields as $field ) {
-				$this->licenses->set_meta( $component, '_alc_' . $field, null );
+				$this->licenses->set_meta( $component, '_axle_license_' . $field, null );
 				$removed = true;
 			}
 		}
@@ -153,11 +153,11 @@ class Privacy implements Service {
 		foreach ( array_keys( $this->licenses->all() ) as $component ) {
 			$fields = array();
 			foreach ( array( 'owner_email', 'account_email' ) as $field ) {
-				if ( strtolower( (string) $this->licenses->meta( $component, '_alc_' . $field, '' ) ) === $email ) {
+				if ( strtolower( (string) $this->licenses->meta( $component, '_axle_license_' . $field, '' ) ) === $email ) {
 					$fields[] = $field;
 				}
 			}
-			if ( $user && (int) $this->licenses->meta( $component, '_alc_saved_by', 0 ) === (int) $user->ID ) {
+			if ( $user && (int) $this->licenses->meta( $component, '_axle_license_saved_by', 0 ) === (int) $user->ID ) {
 				$fields[] = 'saved_by';
 			}
 			if ( $fields ) {

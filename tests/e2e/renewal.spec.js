@@ -2,6 +2,7 @@
 const { test, expect, wp, wpEval } = require( './utils' );
 const seed = require( './seed' );
 
+const SCREEN = '/wp-admin/plugins.php?page=axle-license-tracker';
 const EDD = 'plugin:alc-edd-fixture/alc-edd-fixture.php';
 const EDD_FILE = 'alc-edd-fixture/alc-edd-fixture.php';
 const BLOCKED_FILE = 'alc-blocked-fixture/alc-blocked-fixture.php';
@@ -41,7 +42,7 @@ test.describe( 'Updates around a renewal', () => {
 
 	test( 'a blocked update says why on the Plugins screen', async ( { page } ) => {
 		await page.goto( '/wp-admin/plugins.php' );
-		const message = page.locator( `tr.plugin-update-tr[data-plugin="${ BLOCKED_FILE }"] .alc-blocked-update` );
+		const message = page.locator( `tr.plugin-update-tr[data-plugin="${ BLOCKED_FILE }"] .axle-license-blocked-update` );
 		await expect( message ).toContainText( 'Blocked:' );
 		await expect( message ).toContainText( 'ALC Blocked Fixture' );
 	} );
@@ -58,7 +59,7 @@ test.describe( 'Updates around a renewal', () => {
 			set_site_transient( "update_plugins", $t );` );
 
 		await page.goto( '/wp-admin/plugins.php' );
-		const message = page.locator( `tr.plugin-update-tr[data-plugin="${ EDD_FILE }"] .alc-blocked-update` );
+		const message = page.locator( `tr.plugin-update-tr[data-plugin="${ EDD_FILE }"] .axle-license-blocked-update` );
 		const pretty = wpEval( `echo wp_date( "j F Y", strtotime( "${ renewal } 12:00:00 UTC" ), new DateTimeZone( "UTC" ) );` );
 		await expect( message ).toContainText( `license expired on ${ pretty }` );
 		await expect( message ).toContainText( 'Owner: Priya.' );
@@ -82,22 +83,26 @@ test.describe( 'Updates around a renewal', () => {
 		wp( 'axle-license-tracker', 'remind', '--dry-run' );
 		expect( mails().filter( ( mail ) => mail.subject.includes( 'renewed: rehearse the update first' ) ) ).toHaveLength( 1 );
 
+		// The notice shows on the plugin's own screen only, never on Plugins or elsewhere.
 		await page.goto( '/wp-admin/plugins.php' );
-		const notice = page.locator( '.alc-renewed-notice' );
+		await expect( page.locator( '.axle-license-renewed-notice' ) ).toHaveCount( 0 );
+		await page.goto( SCREEN );
+		const notice = page.locator( '.axle-license-renewed-notice' );
+		await expect( notice ).toHaveClass( /is-dismissible/ );
 		await expect( notice ).toContainText( 'ALC EDD Fixture:' );
 		await expect( notice ).toContainText( /Renewed\. Rehearse the jump from \S+ to 9\.9\.9 first\./ );
 		// Update Rehearsal is not in this test site, so the link is the plain update link.
-		await expect( notice.locator( '.alc-renewed-link' ) ).toHaveText( 'Update' );
-		await expect( notice.locator( '.alc-renewed-link' ) ).toHaveAttribute( 'href', /update\.php\?action=upgrade-plugin&plugin=alc-edd-fixture/ );
+		await expect( notice.locator( '.axle-license-renewed-link' ) ).toHaveText( 'Update' );
+		await expect( notice.locator( '.axle-license-renewed-link' ) ).toHaveAttribute( 'href', /update\.php\?action=upgrade-plugin&plugin=alc-edd-fixture/ );
 
 		await notice.getByRole( 'link', { name: 'Dismiss' } ).click();
-		await expect( page.locator( '.alc-renewed-notice' ) ).toHaveCount( 0 );
+		await expect( page.locator( '.axle-license-renewed-notice' ) ).toHaveCount( 0 );
 	} );
 
 	test( 'the renewed notice goes away when the site is up to date', async ( { page } ) => {
 		wpEval( `$t = get_site_transient( "update_plugins" ); unset( $t->response["${ EDD_FILE }"] ); set_site_transient( "update_plugins", $t );` );
-		await page.goto( '/wp-admin/plugins.php' );
-		await expect( page.locator( '.alc-renewed-notice' ) ).toHaveCount( 0 );
+		await page.goto( SCREEN );
+		await expect( page.locator( '.axle-license-renewed-notice' ) ).toHaveCount( 0 );
 	} );
 
 	test( 'a reminder says an update can be taken now, and not when there is nothing to download', async () => {

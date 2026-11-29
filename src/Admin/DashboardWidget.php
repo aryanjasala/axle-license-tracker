@@ -80,7 +80,7 @@ class DashboardWidget implements Service {
 		);
 		$upcoming = array_slice( $upcoming, 0, 5 );
 
-		echo '<div class="axle-ui alc-widget">';
+		echo '<div class="axle-ui axle-license-widget">';
 		if ( $problems ) {
 			echo '<h3>' . esc_html__( 'Needs a look', 'axle-license-tracker' ) . '</h3><ul>';
 			foreach ( $problems as $row ) {
@@ -94,7 +94,7 @@ class DashboardWidget implements Service {
 			echo '<ul>';
 			foreach ( $upcoming as $row ) {
 				printf(
-					'<li><a href="%1$s">%2$s</a> <span class="alc-muted">%3$s</span>%4$s</li>',
+					'<li><a href="%1$s">%2$s</a> <span class="axle-license-muted">%3$s</span>%4$s</li>',
 					esc_url( Page::url( array( 'edit' => $row['id'] ) ) ),
 					esc_html( $row['name'] ),
 					Parts::date( $row['renewal'] ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in date().

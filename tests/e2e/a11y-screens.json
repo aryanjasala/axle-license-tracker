@@ -7,51 +7,51 @@
       "name": "Plugins > Licenses with no premium plugins",
       "setup": [{ "js": "seed.js", "call": "removeFixtures" }],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker",
-      "steps": [{ "waitFor": ".alc-empty" }]
+      "steps": [{ "waitFor": ".axle-license-empty" }]
     },
     {
       "name": "Plugins > Licenses with licenses",
       "setup": [{ "js": "seed.js", "call": "seedDemo" }],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker",
-      "steps": [{ "waitFor": ".alc-table" }]
+      "steps": [{ "waitFor": ".axle-license-table" }]
     },
     {
       "name": "All plugins and themes",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&view=all",
-      "steps": [{ "waitFor": ".alc-table" }]
+      "steps": [{ "waitFor": ".axle-license-table" }]
     },
     {
       "name": "Filtered to expired licenses",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&state=expired",
-      "steps": [{ "waitFor": ".alc-state-expired" }]
+      "steps": [{ "waitFor": ".axle-license-state-expired" }]
     },
     {
       "name": "Edit license details",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&edit=plugin%3Aalc-edd-fixture%2Falc-edd-fixture.php",
-      "steps": [{ "waitFor": ".alc-edit" }]
+      "steps": [{ "waitFor": ".axle-license-edit" }]
     },
     {
       "name": "Edit license details with errors",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&edit=plugin%3Aalc-edd-fixture%2Falc-edd-fixture.php",
-      "steps": [{ "fill": "#alc-cost", "value": "a lot" }, { "fill": "#alc-owner-email", "value": "nope" }, { "click": "#submit" }, { "waitFor": ".alc-error" }]
+      "steps": [{ "fill": "#axle-license-cost", "value": "a lot" }, { "fill": "#axle-license-owner-email", "value": "nope" }, { "click": "#submit" }, { "waitFor": ".axle-license-error" }]
     },
     {
       "name": "An ignored component",
       "setup": [{ "wp": ["axle-license-tracker", "ignore", "plugin:alc-silent-fixture/alc-silent-fixture.php", "--note=Retired"] }],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&edit=plugin%3Aalc-silent-fixture%2Falc-silent-fixture.php",
-      "steps": [{ "waitFor": "#alc-ignore-submit" }],
+      "steps": [{ "waitFor": "#axle-license-ignore-submit" }],
       "cleanup": [{ "wp": ["axle-license-tracker", "ignore", "plugin:alc-silent-fixture/alc-silent-fixture.php", "--undo"] }]
     },
     {
       "name": "Reminders settings",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=settings",
-      "steps": [{ "waitFor": ".alc-settings" }]
+      "steps": [{ "waitFor": ".axle-license-settings" }]
     },
     {
       "name": "Plugins > Licenses with the Get started card",
       "setup": [{ "wp": ["user", "meta", "delete", "1", "axle_license_tracker_steps_dismissed"], "mayFail": true }],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker",
-      "steps": [{ "waitFor": ".alc-steps" }]
+      "steps": [{ "waitFor": ".axle-license-steps" }]
     },
     {
       "name": "Plugins > Licenses with the Help tab open",
@@ -63,7 +63,7 @@
       "name": "Costs with nothing to add up",
       "setup": [{ "js": "seed.js", "call": "removeFixtures" }],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=costs",
-      "steps": [{ "waitFor": ".alc-costs .alc-empty" }]
+      "steps": [{ "waitFor": ".axle-license-costs .axle-license-empty" }]
     },
     {
       "name": "Costs for the next 12 months",
@@ -73,25 +73,25 @@
         { "wp": ["axle-license-tracker", "set", "plugin:alc-freemius-fixture/alc-freemius-fixture.php", "--cost=49", "--currency=EUR", "--cycle=monthly"] }
       ],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=costs",
-      "steps": [{ "waitFor": ".alc-forecast" }]
+      "steps": [{ "waitFor": ".axle-license-forecast" }]
     },
     {
       "name": "Costs with the calendar feed on and a confirm step open",
       "setup": [{ "wp": ["axle-license-tracker", "feed", "enable"] }],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=costs",
-      "steps": [{ "click": "[data-alc-confirm=\"alc-confirm-regenerate\"]" }, { "waitFor": "#alc-confirm-regenerate:not([hidden])" }],
+      "steps": [{ "click": "[data-axle-license-confirm=\"axle-license-confirm-regenerate\"]" }, { "waitFor": "#axle-license-confirm-regenerate:not([hidden])" }],
       "cleanup": [{ "wp": ["option", "delete", "axle_license_tracker_feed"] }]
     },
     {
       "name": "Sites with the hub off",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=sites",
-      "steps": [{ "waitFor": ".alc-empty" }]
+      "steps": [{ "waitFor": ".axle-license-empty" }]
     },
     {
       "name": "Sites with the hub on and no sites yet",
       "setup": [{ "wp": ["axle-license-tracker", "hub", "enable"] }],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=sites",
-      "steps": [{ "waitFor": ".alc-hub-add" }]
+      "steps": [{ "waitFor": ".axle-license-hub-add" }]
     },
     {
       "name": "Sites with a reached site, shared keys and a confirm step open",
@@ -100,13 +100,13 @@
         { "wp": ["axle-license-tracker", "hub", "add", "http://wp/", "--username=admin", "--password={pw}", "--label=Loopback"] }
       ],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=sites",
-      "steps": [{ "waitFor": ".alc-hub-table" }, { "click": ".alc-sites-table .alc-confirm-trigger" }, { "waitFor": ".alc-sites-table .alc-confirm:not([hidden])" }]
+      "steps": [{ "waitFor": ".axle-license-hub-table" }, { "click": ".axle-license-sites-table .axle-license-confirm-trigger" }, { "waitFor": ".axle-license-sites-table .axle-license-confirm:not([hidden])" }]
     },
     {
       "name": "Sites with a site that could not be reached",
       "setup": [{ "wp": ["axle-license-tracker", "hub", "add", "http://localhost:9/", "--username=nobody", "--password=abcd efgh", "--label=Offline", "--skip-sync"] }, { "js": "seed.js", "call": "failSite", "args": ["Offline"] }],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=sites",
-      "steps": [{ "waitFor": ".alc-sites-table .axle-badge--error" }],
+      "steps": [{ "waitFor": ".axle-license-sites-table .axle-badge--error" }],
       "cleanup": [
         { "js": "seed.js", "call": "removeSites" },
         { "wp": ["user", "application-password", "delete", "admin", "--all"], "mayFail": true },
@@ -117,38 +117,46 @@
       "name": "Sites after adding one with a wrong address",
       "setup": [{ "wp": ["axle-license-tracker", "hub", "enable"] }],
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=sites",
-      "steps": [{ "fill": "#alc-site-url", "value": "ftp://nope" }, { "fill": "#alc-site-user", "value": "someone" }, { "fill": "#alc-site-password", "value": "abcd efgh" }, { "click": ".alc-hub-add button[type=submit]" }, { "waitFor": ".alc-notice.notice-error" }],
+      "steps": [{ "fill": "#axle-license-site-url", "value": "ftp://nope" }, { "fill": "#axle-license-site-user", "value": "someone" }, { "fill": "#axle-license-site-password", "value": "abcd efgh" }, { "click": ".axle-license-hub-add button[type=submit]" }, { "waitFor": ".axle-license-notice.notice-error" }],
       "cleanup": [{ "wp": ["axle-license-tracker", "hub", "disable"] }]
     },
     {
       "name": "Settings with the hub option",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=settings",
-      "steps": [{ "waitFor": "#alc-hub" }]
+      "steps": [{ "waitFor": "#axle-license-hub" }]
     },
     {
       "name": "License column on the Plugins screen",
       "url": "/wp-admin/plugins.php",
       "include": ["td.column-axle_license_tracker"],
-      "steps": [{ "waitFor": ".alc-pill" }]
+      "steps": [{ "waitFor": ".axle-license-pill" }]
     },
     {
       "name": "Edit license details with More details open",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&edit=plugin%3Aalc-edd-fixture%2Falc-edd-fixture.php",
-      "steps": [{ "click": ".alc-more summary" }, { "waitFor": "#alc-auto-renew" }]
+      "steps": [{ "click": ".axle-license-more summary" }, { "waitFor": "#axle-license-auto-renew" }]
     },
     {
-      "name": "Plugins screen with a blocked update and a renewed notice",
+      "name": "Plugins screen with a blocked update",
       "setup": [{ "js": "seed.js", "call": "seedRenewed" }],
       "url": "/wp-admin/plugins.php",
-      "include": [".alc-renewed-notice", "tr.plugin-update-tr .alc-blocked-update"],
-      "steps": [{ "waitFor": ".alc-renewed-notice" }],
+      "include": ["tr.plugin-update-tr .axle-license-blocked-update"],
+      "steps": [{ "waitFor": "tr.plugin-update-tr .axle-license-blocked-update" }],
+      "cleanup": [{ "js": "seed.js", "call": "clearRenewed" }]
+    },
+    {
+      "name": "Licenses screen with a renewed notice",
+      "setup": [{ "js": "seed.js", "call": "seedRenewed" }],
+      "url": "/wp-admin/plugins.php?page=axle-license-tracker",
+      "include": [".axle-license-renewed-notice"],
+      "steps": [{ "waitFor": ".axle-license-renewed-notice" }],
       "cleanup": [{ "js": "seed.js", "call": "clearRenewed" }]
     },
     {
       "name": "Licenses dashboard widget",
       "url": "/wp-admin/index.php",
       "include": ["#axle_license_tracker"],
-      "steps": [{ "waitFor": ".alc-widget" }],
+      "steps": [{ "waitFor": ".axle-license-widget" }],
       "cleanup": [{ "js": "seed.js", "call": "removeFixtures" }]
     }
   ],

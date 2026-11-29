@@ -145,9 +145,9 @@ final class DetailsTest extends LicenseTestCase {
 				7
 			)
 		);
-		$this->assertSame( 4900, $this->meta[100]['_alc_cost'] );
-		$this->assertSame( 7, $this->meta[100]['_alc_saved_by'] );
-		$this->assertSame( 'plugin:pro/pro.php', $this->meta[100]['_alc_component'] );
+		$this->assertSame( 4900, $this->meta[100]['_axle_license_cost'] );
+		$this->assertSame( 7, $this->meta[100]['_axle_license_saved_by'] );
+		$this->assertSame( 'plugin:pro/pro.php', $this->meta[100]['_axle_license_component'] );
 		$this->assertSame( array( 'cost' => 4900, 'currency' => 'EUR' ), $licenses->details( 'plugin:pro/pro.php' ) );
 	}
 
@@ -156,10 +156,10 @@ final class DetailsTest extends LicenseTestCase {
 		$details   = new Details( $licenses );
 		$component = $this->plugin( 'pro/pro.php' );
 		$details->save( $component, array( 'currency' => 'EUR' ), 7 );
-		$this->assertSame( 'EUR', $this->meta[100]['_alc_currency'] );
+		$this->assertSame( 'EUR', $this->meta[100]['_axle_license_currency'] );
 
 		$details->save( $component, array( 'currency' => '' ), 7 );
-		$this->assertArrayNotHasKey( '_alc_currency', $this->meta[100] );
+		$this->assertArrayNotHasKey( '_axle_license_currency', $this->meta[100] );
 		$this->assertArrayHasKey( 'renewal', $details->save( $component, array( 'renewal' => 'soon' ), 7 ) );
 	}
 }

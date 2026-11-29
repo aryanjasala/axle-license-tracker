@@ -65,6 +65,47 @@ final class HubTest extends LicenseTestCase {
 		$this->assertSame( 'http://localhost:8914/', Guard::check( 'http://localhost:8914' ) );
 	}
 
+	public function test_the_fetch_is_a_safe_get_without_redirects_and_sends_nothing_else(): void {
+		$sites = new Sites();
+		$site  = $sites->add( 'https://client.example.com', 'reporter', 'abcd efgh' );
+		$seen  = array();
+		Functions\when( 'wp_safe_remote_get' )->alias(
+			static function ( $url, $args ) use ( &$seen ) {
+				$seen[] = array( $url, $args );
+				return array( 'response' => array( 'code' => 200 ) );
+			}
+		);
+		Functions\when( 'wp_remote_get' )->alias(
+			function () {
+				$this->fail( 'Only the safe request is used.' );
+			}
+		);
+		Functions\when( 'add_query_arg' )->alias(
+			static function ( $key, $value, $url ) {
+				return $url . '?' . rawurlencode( $key ) . '=' . rawurlencode( $value );
+			}
+		);
+		Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
+		Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"components":[]}' );
+
+		$this->assertSame( array(), ( new Remote( $sites ) )->fetch( (array) $sites->get( $site['id'] ) )['components'] );
+		$this->assertCount( 1, $seen );
+		$this->assertStringContainsString( 'rest_route=%2Faxle-license-tracker%2Fv1%2Freport', $seen[0][0] );
+		$this->assertSame( 0, $seen[0][1]['redirection'] );
+		$this->assertSame( 15, $seen[0][1]['timeout'] );
+		$this->assertSame( 'Basic ' . base64_encode( 'reporter:abcd efgh' ), $seen[0][1]['headers']['Authorization'] );
+		$this->assertArrayNotHasKey( 'body', $seen[0][1] );
+	}
+
+	public function test_the_local_testing_filter_only_widens_core_checks_during_the_fetch(): void {
+		$this->assertFalse( Remote::allow_host( false, 'wp', 'http://wp/' ) );
+		$this->assertSame( array( 80, 443 ), Remote::allow_port( array( 80, 443 ), 'localhost', 'http://localhost:9/' ) );
+
+		Filters\expectApplied( 'axle_license_tracker_hub_allow_private' )->andReturn( true );
+		$this->assertTrue( Remote::allow_host( false, 'wp', 'http://wp/' ) );
+		$this->assertSame( array( 80, 443, 9 ), Remote::allow_port( array( 80, 443 ), 'localhost', 'http://localhost:9/' ) );
+	}
+
 	public function test_sites_are_added_listed_and_removed_with_their_data(): void {
 		Actions\expectDone( 'axle_license_tracker_hub_site_added' )->once();
 		Actions\expectDone( 'axle_license_tracker_hub_site_removed' )->once();

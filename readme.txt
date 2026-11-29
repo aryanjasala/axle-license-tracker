@@ -45,7 +45,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 **Updates around a renewal:**
 
 * The 14, 7 and 1 day reminders say when an update can be downloaded now and will not be after the renewal date: "rehearse it, then update".
-* When a license goes from expired to valid and the site is behind, a notice on Plugins and an email say "Renewed. Rehearse the jump from 2.6 to 2.9 first". The link opens Update Rehearsal when it is active and you can use it, and a plain update link otherwise. People who cannot update plugins get no link.
+* When a license goes from expired to valid and the site is behind, a notice on Plugins > Licenses and an email say "Renewed. Rehearse the jump from 2.6 to 2.9 first". The link opens Update Rehearsal when it is active and you can use it, and a plain update link otherwise. People who cannot update plugins get no link.
 * On Plugins and Themes, an update with no download says why: "Blocked: the Elementor Pro license expired on 3 October." People who manage licenses also see a Renew link and the owner.
 * Nothing here asks a vendor anything. It reads the update data WordPress already has and the stored license state.
 
@@ -66,8 +66,8 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 * A License column on the Plugins screen and a dashboard widget with the next renewals.
 * A Site Health check: critical when an update is blocked.
 * CSV and JSON export.
-* A read-only REST report and a License reporter role, for an agency site that collects reports from client sites. The report holds no emails, paths or notes.
-* WP-CLI for everything, abilities for AI agents (WordPress 6.9+), and privacy export and erase.
+* A read-only REST report and a License reporter role, for an agency site that collects reports from client sites. The report holds license states, renewal dates, costs and key fingerprints: never a key, an email, a path or a note.
+* WP-CLI for everything, and privacy export and erase.
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
 
@@ -91,7 +91,7 @@ Every default, limit, list and message has a filter, and every change fires an a
 
 == External services ==
 
-Only when you turn the hub on and add a site. Then, about once a day for each site you added, this site sends one read-only request to that site's `/wp-json/axle-license-tracker/v1/report` (or `?rest_route=`) address, with the user name and application password you gave it. The answer lists product names, license states, renewal dates, costs and key fingerprints. Nothing is sent to anyone else, and you choose every address.
+Only when you turn the hub on and add a site. Then, about once a day for each site you added, this site sends one read-only request to that site's `/wp-json/axle-license-tracker/v1/report` (or `?rest_route=`) address, with the user name and application password you gave it, over https, following no redirects. The answer lists product names, license states, renewal dates, costs and key fingerprints, never license keys. Nothing is sent to anyone else, and you choose every address. There is no third-party service: each address is a WordPress site you run or look after, with this plugin installed.
 
 With the hub off, the plugin makes no requests of its own. "Check again" asks WordPress to check for plugin and theme updates, which WordPress does twice a day anyway; that request goes to WordPress.org and to any vendor updater already installed on the site.
 
@@ -115,7 +115,7 @@ Yes. Turn on the hub under Plugins > Licenses > Settings, install the plugin on 
 
 = Is the hub safe to use with client sites? =
 
-The hub sends one read-only request per site. The application password is stored encrypted with a key derived from your site's salts, it is never shown again or included in any export, and removing a site deletes it. Only https addresses are allowed, and addresses inside a private network are refused.
+The hub sends one read-only request per site. The application password is stored encrypted (AES-256-GCM) with a key derived from your site's salts, it is never shown again or included in any export, and removing a site deletes it. Only https addresses are allowed, and addresses inside a private network are refused.
 
 = How does the calendar feed stay private? =
 
@@ -143,7 +143,7 @@ No. The code scan reads at most 3 folders deep and 512 KB per file, runs 5 plugi
 2. Editing the details detection cannot know: renewal, cost, cycle and owner first, the rest under More details.
 3. The License column on the Plugins screen.
 4. The dashboard widget: what needs a look and the next renewals.
-5. The Plugins screen after a renewal: a notice to rehearse the jump, and why a blocked update is blocked.
+5. Plugins > Licenses after a renewal: a notice to rehearse the jump before updating.
 
 == Changelog ==
 

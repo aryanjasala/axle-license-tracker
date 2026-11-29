@@ -38,13 +38,13 @@ A typical client site runs 5 to 15 paid plugins and a paid theme, each with its 
 - **Update risk**: blocked when a newer version is out but cannot be downloaded, at risk when the vendor knows a newer version the site is not offered or the updater has been silent for 30 days, watch for a version unchanged for 180 days
 - **Renewals and costs**: renewal date, cost and currency (stored in minor units, never converted), billing cycle, owner, seats, account and invoice links. What you enter wins, and the list shows which values were set by hand
 - **Reminders**: 30, 14, 7 and 1 days before a renewal date, each sent once, in the site's date format, plus an email when a license expires or an update is blocked, and an optional monthly digest
-- **Updates around a renewal**: a 14, 7 or 1 day reminder says when an update can be downloaded now and will not be after the renewal date ("rehearse it, then update"). When a license goes from expired to valid and the site is behind, a Plugins notice and an email say "Renewed. Rehearse the jump from 2.6 to 2.9 first", linking to Update Rehearsal when it is active and the person can use it, and to a plain update link otherwise. The Plugins and Themes screens also say why an update is blocked, with the date, the account link and the owner
+- **Updates around a renewal**: a 14, 7 or 1 day reminder says when an update can be downloaded now and will not be after the renewal date ("rehearse it, then update"). When a license goes from expired to valid and the site is behind, a notice on Plugins > Licenses and an email say "Renewed. Rehearse the jump from 2.6 to 2.9 first", linking to Update Rehearsal when it is active and the person can use it, and to a plain update link otherwise. The Plugins and Themes screens also say why an update is blocked, with the date, the account link and the owner
 - **Everywhere you look**: a License column on Plugins, a dashboard widget with the next renewals, and a Site Health check that goes critical when an update is blocked
 - **Keys stay on the site**: never stored, shown, sent or logged. Only a fingerprint (a 12-character hash prefix and the last 4 characters) to spot one license used on several sites
 - **For agencies**: a read-only REST report and a License reporter role that can read it and nothing else. The report leaves out emails, paths and notes
 - **A hub for every client site** (off by default): add other sites by address and an application password, and one screen shows all their licenses, renewals and costs, which sites could not be reached and why, and the same license key on more sites than its plan allows. Passwords are encrypted, only https and public addresses are allowed, and the hub only ever reads
 - **A year of costs and a calendar feed**: what the next 12 months of renewals will cost per month, vendor and currency (never converted), with a CSV download, and a private .ics link for your calendar app with every renewal, its product, vendor and cost
-- **WP-CLI** for everything (`scan` exits 1 for monitoring), **abilities** for AI agents, CSV and JSON export, and privacy export and erase
+- **WP-CLI** for everything (`scan` exits 1 for monitoring), CSV and JSON export, and privacy export and erase
 
 ## Install
 
@@ -95,7 +95,7 @@ Or open **Plugins > Licenses**.
 
 | Doc | What it covers |
 | --- | --- |
-| [Reference](docs/REFERENCE.md) | Detection layers, adapters, update risk, reminders, the hub, costs and the calendar feed, hooks, the adapter API, abilities, REST, WP-CLI, data and privacy |
+| [Reference](docs/REFERENCE.md) | Detection layers, adapters, update risk, reminders, the hub, costs and the calendar feed, hooks, the adapter API, REST, WP-CLI, data and privacy |
 | [Development](docs/DEVELOPMENT.md) | Local setup, commands and tests |
 | [Contributing](docs/CONTRIBUTING.md) | Pull requests, required checks and PR titles |
 | [Releasing](docs/RELEASING.md) | How merged pull requests become releases |
@@ -118,7 +118,8 @@ src/
 ├── Adapters/            the seven license readers
 ├── Risk.php             update risk
 ├── Tracker.php          one row per component, and syncing
-├── Licenses.php         alc_license records
+├── Upgrade.php          one-time moves of stored data
+├── Licenses.php         axle_license_record records
 ├── Details.php          details entered by hand
 ├── Reminders.php        reminders, alerts and the digest
 ├── Report.php           the report, Export.php CSV and JSON
@@ -126,7 +127,6 @@ src/
 ├── Calendar.php         the renewals .ics feed
 ├── Hub/                 remote sites: store, encryption, address guard, client, sync
 ├── Rest/                the read-only report route
-├── Abilities.php        abilities for agents
 ├── Privacy.php          export, erase and policy text
 ├── Health/SiteHealth.php the Site Health check
 ├── Admin/               Plugins > Licenses, the column, the widget

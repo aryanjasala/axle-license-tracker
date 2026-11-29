@@ -14,6 +14,6 @@ defined( 'AryanX\\Axle\\LicenseTracker\\VERSION' ) || define( 'AryanX\\Axle\\Lic
 foreach ( array(
 	'JSON_PRETTY_PRINT'      => 128,
 	'JSON_UNESCAPED_SLASHES' => 64,
-) as $alc_name => $alc_value ) {
-	defined( $alc_name ) || define( $alc_name, $alc_value );
+) as $axle_license_tracker_name => $axle_license_tracker_value ) {
+	defined( $axle_license_tracker_name ) || define( $axle_license_tracker_name, $axle_license_tracker_value );
 }

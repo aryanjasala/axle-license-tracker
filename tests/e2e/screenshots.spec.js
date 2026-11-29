@@ -28,19 +28,19 @@ test.describe( 'Screenshots', () => {
 
 	test( '1: the license list', async () => {
 		await page.goto( SCREEN );
-		await expect( page.locator( '.alc-table tbody tr' ) ).toHaveCount( 4 );
+		await expect( page.locator( '.axle-license-table tbody tr' ) ).toHaveCount( 4 );
 		await shot( page, 1, { fullPage: true } );
 	} );
 
 	test( '2: editing license details', async () => {
 		await page.goto( `${ SCREEN }&edit=${ encodeURIComponent( 'plugin:alc-edd-fixture/alc-edd-fixture.php' ) }` );
-		await expect( page.locator( '.alc-edit' ) ).toBeVisible();
+		await expect( page.locator( '.axle-license-edit' ) ).toBeVisible();
 		await shot( page, 2, { fullPage: true } );
 	} );
 
 	test( '3: license pills on the Plugins screen', async () => {
 		await page.goto( '/wp-admin/plugins.php' );
-		await expect( page.locator( '.alc-pill' ).first() ).toBeVisible();
+		await expect( page.locator( '.axle-license-pill' ).first() ).toBeVisible();
 		await shot( page, 3 );
 	} );
 
@@ -51,10 +51,10 @@ test.describe( 'Screenshots', () => {
 		await shot( page, 4 );
 	} );
 
-	test( '5: a renewed license and a blocked update on the Plugins screen', async () => {
+	test( '5: a renewed license on Plugins > Licenses', async () => {
 		seedRenewed();
-		await page.goto( '/wp-admin/plugins.php' );
-		await expect( page.locator( '.alc-renewed-notice' ) ).toBeVisible();
+		await page.goto( SCREEN );
+		await expect( page.locator( '.axle-license-renewed-notice' ) ).toBeVisible();
 		await shot( page, 5 );
 	} );
 } );

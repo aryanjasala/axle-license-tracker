@@ -134,7 +134,7 @@ class Reminders implements Service {
 							}
 						}
 						$this->deliver( end( $planned ), $row );
-						$this->licenses->set_meta( $id, '_alc_reminders_sent', array_values( array_unique( $sent ) ) );
+						$this->licenses->set_meta( $id, '_axle_license_reminders_sent', array_values( array_unique( $sent ) ) );
 
 						/**
 						 * Fires when a renewal reminder goes out.
@@ -156,7 +156,7 @@ class Reminders implements Service {
 				if ( in_array( $row['risk'], array( 'blocked', 'at-risk' ), true ) ) {
 					$conditions[] = $row['risk'];
 				}
-				$alerted = $this->licenses->meta( $id, '_alc_alerts_sent', array() );
+				$alerted = $this->licenses->meta( $id, '_axle_license_alerts_sent', array() );
 				$alerted = is_array( $alerted ) ? $alerted : array();
 				foreach ( $conditions as $condition ) {
 					if ( in_array( $condition, $alerted, true ) ) {
@@ -166,7 +166,7 @@ class Reminders implements Service {
 					if ( ! $dry_run ) {
 						$alerted[] = $condition;
 						$this->deliver( end( $planned ), $row );
-						$this->licenses->set_meta( $id, '_alc_alerts_sent', array_values( array_unique( $alerted ) ) );
+						$this->licenses->set_meta( $id, '_axle_license_alerts_sent', array_values( array_unique( $alerted ) ) );
 					}
 				}
 			}
@@ -213,7 +213,7 @@ class Reminders implements Service {
 	 * @return string[]
 	 */
 	private function sent( string $id ): array {
-		$sent = $this->licenses->meta( $id, '_alc_reminders_sent', array() );
+		$sent = $this->licenses->meta( $id, '_axle_license_reminders_sent', array() );
 
 		return is_array( $sent ) ? array_map( 'strval', $sent ) : array();
 	}

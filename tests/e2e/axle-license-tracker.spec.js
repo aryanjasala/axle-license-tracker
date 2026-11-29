@@ -27,11 +27,11 @@ const succeeds = ( ...args ) => {
 /** A date relative to today on the site, Y-m-d. */
 const day = ( offset ) => wpEval( `echo gmdate( "Y-m-d", strtotime( current_time( "Y-m-d" ) . " 00:00:00 UTC" ) + ( ${ Number( offset ) } * DAY_IN_SECONDS ) );` );
 
-/** A meta value of a component's alc_license record, decoded, or null. */
+/** A meta value of a component's axle_license_record record, decoded, or null. */
 const meta = ( id, key ) =>
 	JSON.parse(
 		wpEval(
-			`$p = get_posts( array( "post_type" => "alc_license", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "meta_key" => "_alc_component", "meta_value" => ${ JSON.stringify( id ) } ) );
+			`$p = get_posts( array( "post_type" => "axle_license_record", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "meta_key" => "_axle_license_component", "meta_value" => ${ JSON.stringify( id ) } ) );
 			echo $p && metadata_exists( "post", $p[0], ${ JSON.stringify( key ) } ) ? wp_json_encode( get_post_meta( $p[0], ${ JSON.stringify( key ) }, true ) ) : "null";`
 		)
 	);
@@ -45,13 +45,14 @@ const mails = () => {
 	}
 };
 
-const abilities = () => '1' === wpEval( 'echo function_exists( "wp_register_ability" ) ? 1 : 0;' );
+/** The component fields of the REST report a hub reads (Report::REMOTE_FIELDS). */
+const REMOTE_FIELDS = [ 'id', 'kind', 'name', 'version', 'type', 'vendor', 'state', 'risk', 'expires', 'renewal', 'days_left', 'cycle', 'cost', 'currency', 'auto_renew', 'seats', 'seats_used', 'fingerprint', 'ignored' ];
 
 /** Ids of the sites in the hub. */
 const listedIds = () => JSON.parse( wp( 'axle-license-tracker', 'hub', 'list', '--format=json' ) ).map( ( site ) => site.id );
 
 /** The table row of a component on the screen. */
-const row = ( page, id ) => page.locator( `.alc-table tr[data-component="${ id }"]` );
+const row = ( page, id ) => page.locator( `.axle-license-table tr[data-component="${ id }"]` );
 
 /** A row action link. Row actions show on hover, like core's list tables, so the row is hovered first. */
 const rowAction = async ( page, id, name ) => {
@@ -90,16 +91,16 @@ test.describe( 'Axle License Tracker', () => {
 		expect( status ).toBe( 1 );
 
 		expect( seed.rows()[ ID.freemius ] ).toMatchObject( { type: 'premium', vendor: 'Freemius', sdk: 'Freemius', state: 'expired', expires: day( -1 ) } );
-		expect( meta( ID.freemius, '_alc_state' ) ).toBe( 'expired' );
-		expect( meta( ID.freemius, '_alc_key_fp' ) ).toMatch( /^[0-9a-f]{12}-5e4f$/ );
+		expect( meta( ID.freemius, '_axle_license_state' ) ).toBe( 'expired' );
+		expect( meta( ID.freemius, '_axle_license_key_fp' ) ).toMatch( /^[0-9a-f]{12}-5e4f$/ );
 
 		await page.goto( SCREEN );
 		const freemius = row( page, ID.freemius );
-		await expect( freemius.locator( '.alc-state-expired' ) ).toHaveText( 'Expired' );
+		await expect( freemius.locator( '.axle-license-state-expired' ) ).toHaveText( 'Expired' );
 		await expect( freemius ).toContainText( 'Expires' );
 		await expect( freemius.locator( `time.axle-time[datetime^="${ day( -1 ) }"]` ).first() ).toBeVisible();
 		await expect( freemius ).toContainText( 'first read' );
-		await expect( page.locator( '.alc-tile-expired .alc-tile-number' ) ).toHaveText( '1' );
+		await expect( page.locator( '.axle-license-tile-expired .axle-license-tile-number' ) ).toHaveText( '1' );
 
 		const health = JSON.parse( wpEval( '$t = apply_filters( "site_status_tests", array() ); echo wp_json_encode( call_user_func( $t["direct"]["axle_license_tracker"]["test"] ) );' ) );
 		expect( [ 'recommended', 'critical' ] ).toContain( health.status );
@@ -111,13 +112,13 @@ test.describe( 'Axle License Tracker', () => {
 
 	test( 'an EDD plugin with a valid key is valid, with its SDK named', async ( { page } ) => {
 		expect( seed.rows()[ ID.edd ] ).toMatchObject( { type: 'premium', sdk: 'EDD Software Licensing', state: 'valid', risk: 'ok' } );
-		expect( meta( ID.edd, '_alc_state' ) ).toBe( 'valid' );
+		expect( meta( ID.edd, '_axle_license_state' ) ).toBe( 'valid' );
 
 		await page.goto( SCREEN );
 		const edd = row( page, ID.edd );
-		await expect( edd.locator( '.alc-state-valid' ) ).toBeVisible();
+		await expect( edd.locator( '.axle-license-state-valid' ) ).toBeVisible();
 		await expect( edd ).toContainText( 'EDD Software Licensing' );
-		await expect( edd.locator( '.alc-risk-ok' ) ).toHaveText( 'Updates arriving' );
+		await expect( edd.locator( '.axle-license-risk-ok' ) ).toHaveText( 'Updates arriving' );
 
 		// Without a key it is missing.
 		wp( 'option', 'update', 'alc_edd_fixture_license_key', '' );
@@ -127,12 +128,12 @@ test.describe( 'Axle License Tracker', () => {
 
 	test( 'an update offered with no package is blocked, with a badge on the Plugins screen', async ( { page } ) => {
 		expect( seed.rows()[ ID.blocked ] ).toMatchObject( { type: 'premium', vendor: 'updates.example.com', risk: 'blocked' } );
-		expect( meta( ID.blocked, '_alc_risk' ) ).toBe( 'blocked' );
+		expect( meta( ID.blocked, '_axle_license_risk' ) ).toBe( 'blocked' );
 
 		await page.goto( '/wp-admin/plugins.php' );
 		const pluginRow = page.locator( 'tr[data-plugin="alc-blocked-fixture/alc-blocked-fixture.php"]' );
-		await expect( pluginRow.locator( '.alc-risk-blocked' ) ).toHaveText( 'Update blocked' );
-		await expect( page.locator( 'tr[data-plugin="hello.php"] .alc-pill' ) ).toHaveCount( 0 );
+		await expect( pluginRow.locator( '.axle-license-risk-blocked' ) ).toHaveText( 'Update blocked' );
+		await expect( page.locator( 'tr[data-plugin="hello.php"] .axle-license-pill' ) ).toHaveCount( 0 );
 	} );
 
 	test( 'an updater that stays silent for 31 days puts the plugin at risk', async ( { page } ) => {
@@ -143,20 +144,20 @@ test.describe( 'Axle License Tracker', () => {
 
 		await page.goto( SCREEN );
 		const silent = row( page, ID.silent );
-		await expect( silent.locator( '.alc-risk-at-risk' ) ).toHaveText( 'At risk' );
+		await expect( silent.locator( '.axle-license-risk-at-risk' ) ).toHaveText( 'At risk' );
 		await expect( silent ).toContainText( 'The updater has not answered for 31 days.' );
-		expect( meta( ID.silent, '_alc_risk' ) ).toBe( 'at-risk' );
+		expect( meta( ID.silent, '_axle_license_risk' ) ).toBe( 'at-risk' );
 	} );
 
 	test( 'a directory plugin needs no license and is not in the premium list', async ( { page } ) => {
 		expect( seed.rows()[ ID.hello ] ).toMatchObject( { type: 'directory', state: 'not-applicable' } );
 		expect( seed.rows( false )[ ID.hello ] ).toBeUndefined();
-		expect( meta( ID.hello, '_alc_state' ) ).toBeNull();
+		expect( meta( ID.hello, '_axle_license_state' ) ).toBeNull();
 
 		await page.goto( SCREEN );
 		await expect( row( page, ID.hello ) ).toHaveCount( 0 );
 		await page.getByRole( 'link', { name: /All plugins and themes/ } ).click();
-		await expect( row( page, ID.hello ).locator( '.alc-state-not-applicable' ) ).toHaveText( 'Not needed' );
+		await expect( row( page, ID.hello ).locator( '.axle-license-state-not-applicable' ) ).toHaveText( 'Not needed' );
 	} );
 
 	test( 'a plugin the theme ships as a zip through TGMPA is bundled', async ( { page } ) => {
@@ -170,7 +171,7 @@ test.describe( 'Axle License Tracker', () => {
 			await expect( bundled ).toContainText( 'Bundled' );
 			await expect( bundled ).toContainText( 'with ALC Fixture Theme' );
 			await expect( bundled ).toContainText( 'Updates only arrive with ALC Fixture Theme updates.' );
-			expect( meta( ID.bundled, '_alc_risk' ) ).toBe( 'watch' );
+			expect( meta( ID.bundled, '_axle_license_risk' ) ).toBe( 'watch' );
 		} finally {
 			wp( 'theme', 'activate', THEME );
 		}
@@ -194,10 +195,10 @@ test.describe( 'Axle License Tracker', () => {
 		await page.getByLabel( 'Cost per cycle' ).fill( 'a lot' );
 		await page.getByLabel( 'Currency' ).fill( 'USD' );
 		await page.getByRole( 'button', { name: 'Save details' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'Nothing was saved' );
-		await expect( page.locator( '#alc-cost-error' ) ).toContainText( 'Enter the cost as a number' );
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'Nothing was saved' );
+		await expect( page.locator( '#axle-license-cost-error' ) ).toContainText( 'Enter the cost as a number' );
 		await expect( page.getByLabel( 'Cost per cycle' ) ).toHaveAttribute( 'aria-invalid', 'true' );
-		expect( meta( ID.edd, '_alc_cost' ) ).toBeNull();
+		expect( meta( ID.edd, '_axle_license_cost' ) ).toBeNull();
 
 		await page.getByLabel( 'Renewal date' ).fill( renewal );
 		await page.getByLabel( 'Billing cycle' ).selectOption( 'yearly' );
@@ -206,34 +207,34 @@ test.describe( 'Axle License Tracker', () => {
 		await page.getByLabel( 'Owner', { exact: true } ).fill( 'Bean There' );
 		await page.getByLabel( 'Owner email' ).fill( 'owner@example.com' );
 		// Auto-renew sits under "More details".
-		await expect( page.locator( '.alc-more' ) ).not.toHaveAttribute( 'open', '' );
-		await page.locator( '.alc-more summary' ).click();
+		await expect( page.locator( '.axle-license-more' ) ).not.toHaveAttribute( 'open', '' );
+		await page.locator( '.axle-license-more summary' ).click();
 		await page.getByLabel( 'Auto-renew' ).selectOption( 'no' );
 		await page.getByRole( 'button', { name: 'Save details' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'License details saved.' );
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'License details saved.' );
 		expect( await page.evaluate( () => window.alcSaved ) ).toEqual( [ [ ID.edd, 'Bean There' ] ] );
 
-		expect( meta( ID.edd, '_alc_renewal' ) ).toBe( renewal );
-		expect( Number( meta( ID.edd, '_alc_cost' ) ) ).toBe( 19900 );
-		expect( meta( ID.edd, '_alc_currency' ) ).toBe( 'USD' );
-		expect( meta( ID.edd, '_alc_owner_email' ) ).toBe( 'owner@example.com' );
-		expect( Number( meta( ID.edd, '_alc_saved_by' ) ) ).toBe( 1 );
+		expect( meta( ID.edd, '_axle_license_renewal' ) ).toBe( renewal );
+		expect( Number( meta( ID.edd, '_axle_license_cost' ) ) ).toBe( 19900 );
+		expect( meta( ID.edd, '_axle_license_currency' ) ).toBe( 'USD' );
+		expect( meta( ID.edd, '_axle_license_owner_email' ) ).toBe( 'owner@example.com' );
+		expect( Number( meta( ID.edd, '_axle_license_saved_by' ) ) ).toBe( 1 );
 
 		wp( 'axle-license-tracker', 'set', ID.freemius, '--cost=49', '--currency=EUR', '--cycle=yearly' );
 		wp( 'axle-license-tracker', 'set', ID.silent, '--cost=5', '--currency=USD', '--cycle=monthly' );
 
 		await page.goto( SCREEN );
 		const edd = row( page, ID.edd );
-		await expect( edd.locator( '.alc-state-expiring' ) ).toHaveText( 'Expiring' );
+		await expect( edd.locator( '.axle-license-state-expiring' ) ).toHaveText( 'Expiring' );
 		await expect( edd ).toContainText( 'set by hand' );
 		// Dates are shown relative, with the exact date in the title and the datetime.
 		const due = edd.locator( `time.axle-time[datetime^="${ renewal }"]` );
 		await expect( due ).toHaveText( /^in (\d+ (days?|hours?)|1 week)$/ );
 		await expect( due ).toHaveAttribute( 'title', /20\d\d/ );
-		await expect( edd.locator( '.alc-cost' ) ).toHaveText( 'USD:19900' );
+		await expect( edd.locator( '.axle-license-cost' ) ).toHaveText( 'USD:19900' );
 		// 199.00 a year plus 5.00 a month in USD, 49.00 in EUR, never added together.
-		await expect( page.locator( '.alc-tile-cost .alc-cost[data-currency="USD"]' ) ).toHaveText( 'USD:25900' );
-		await expect( page.locator( '.alc-tile-cost .alc-cost[data-currency="EUR"]' ) ).toHaveText( 'EUR:4900' );
+		await expect( page.locator( '.axle-license-tile-cost .axle-license-cost[data-currency="USD"]' ) ).toHaveText( 'USD:25900' );
+		await expect( page.locator( '.axle-license-tile-cost .axle-license-cost[data-currency="EUR"]' ) ).toHaveText( 'EUR:4900' );
 		expect( JSON.parse( wp( 'axle-license-tracker', 'export', '--format=json' ) ).totals.costs ).toEqual( { EUR: 4900, USD: 25900 } );
 
 		// The daily run twice: the 7-day reminder goes out once.
@@ -244,7 +245,7 @@ test.describe( 'Axle License Tracker', () => {
 		expect( reminders ).toHaveLength( 1 );
 		expect( reminders[ 0 ].to ).toEqual( [ 'admin@example.com', 'owner@example.com' ] );
 		expect( reminders[ 0 ].message ).toContain( 'Cost: 199.00 USD.' );
-		expect( meta( ID.edd, '_alc_reminders_sent' ) ).toContain( `renewal:${ renewal }:7` );
+		expect( meta( ID.edd, '_axle_license_reminders_sent' ) ).toContain( `renewal:${ renewal }:7` );
 		// Alerts go out once too.
 		expect( mails().filter( ( mail ) => mail.subject.includes( 'ALC Freemius Fixture: Expired' ) ) ).toHaveLength( 1 );
 		expect( wp( 'axle-license-tracker', 'remind', '--dry-run', '--format=count' ) ).toBe( '0' );
@@ -264,7 +265,7 @@ test.describe( 'Axle License Tracker', () => {
 
 		await page.getByLabel( 'License state' ).selectOption( 'expired' );
 		await page.getByRole( 'button', { name: 'Filter' } ).click();
-		await expect( page.locator( '.alc-table tbody tr' ) ).toHaveCount( 1 );
+		await expect( page.locator( '.axle-license-table tbody tr' ) ).toHaveCount( 1 );
 		await expect( row( page, ID.freemius ) ).toBeVisible();
 
 		await page.goto( `${ SCREEN }&tab=settings` );
@@ -272,7 +273,7 @@ test.describe( 'Axle License Tracker', () => {
 		await page.getByLabel( 'Also send to' ).fill( 'billing@example.com, not-an-email' );
 		await page.getByLabel( 'Send a monthly digest of every license' ).check();
 		await page.getByRole( 'button', { name: 'Save settings' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'Settings saved.' );
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'Settings saved.' );
 		const settings = JSON.parse( wp( 'option', 'get', 'axle_license_tracker_settings', '--format=json' ) );
 		expect( settings ).toEqual( { reminder_days: [ 20, 5 ], recipients: [ 'billing@example.com' ], alerts: true, digest: true, hub: false } );
 
@@ -291,14 +292,14 @@ test.describe( 'Axle License Tracker', () => {
 		await ( await rowAction( page, ID.silent, 'ignore' ) ).click();
 		await page.getByLabel( 'Why (optional)' ).fill( 'Retired, removed next sprint' );
 		await page.getByRole( 'button', { name: 'Ignore this component' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'The component is ignored.' );
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'The component is ignored.' );
 		await expect( row( page, ID.silent ) ).toContainText( 'Ignored' );
-		expect( meta( ID.silent, '_alc_ignored' ) ).toMatchObject( { note: 'Retired, removed next sprint', by: 1 } );
+		expect( meta( ID.silent, '_axle_license_ignored' ) ).toMatchObject( { note: 'Retired, removed next sprint', by: 1 } );
 		// The notice offers Undo, and Undo tracks the component again.
-		await expect( page.locator( '.alc-notice .alc-undo' ) ).toBeVisible();
-		await page.locator( '.alc-notice .alc-undo' ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'The component is tracked again.' );
-		expect( meta( ID.silent, '_alc_ignored' ) ).toBeNull();
+		await expect( page.locator( '.axle-license-notice .axle-license-undo' ) ).toBeVisible();
+		await page.locator( '.axle-license-notice .axle-license-undo' ).click();
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'The component is tracked again.' );
+		expect( meta( ID.silent, '_axle_license_ignored' ) ).toBeNull();
 		await ( await rowAction( page, ID.silent, 'ignore' ) ).click();
 		await page.getByLabel( 'Why (optional)' ).fill( 'Retired, removed next sprint' );
 		await page.getByRole( 'button', { name: 'Ignore this component' } ).click();
@@ -309,7 +310,7 @@ test.describe( 'Axle License Tracker', () => {
 		expect( mails().filter( ( mail ) => mail.subject.includes( 'ALC Silent Fixture' ) ) ).toHaveLength( 0 );
 
 		wp( 'axle-license-tracker', 'ignore', ID.silent, '--undo' );
-		expect( meta( ID.silent, '_alc_ignored' ) ).toBeNull();
+		expect( meta( ID.silent, '_axle_license_ignored' ) ).toBeNull();
 	} );
 
 	test( 'license keys never leave the site', async ( { page, request, rest } ) => {
@@ -317,15 +318,15 @@ test.describe( 'Axle License Tracker', () => {
 
 		await page.goto( SCREEN );
 		expect( leaks( await page.content() ) ).toEqual( [] );
-		await expect( row( page, ID.edd ).locator( '.alc-fp' ) ).toContainText( '... 0011' );
+		await expect( row( page, ID.edd ).locator( '.axle-license-fp' ) ).toContainText( '... 0011' );
 
-		const csv = await request.get( await page.locator( '.alc-exports a', { hasText: 'CSV' } ).getAttribute( 'href' ) );
+		const csv = await request.get( await page.locator( '.axle-license-exports a', { hasText: 'CSV' } ).getAttribute( 'href' ) );
 		expect( csv.headers()[ 'content-type' ] ).toContain( 'text/csv' );
 		const csvText = await csv.text();
 		expect( csvText ).toContain( 'ALC EDD Fixture' );
 		expect( leaks( csvText ) ).toEqual( [] );
 
-		const json = await request.get( await page.locator( '.alc-exports a', { hasText: 'JSON' } ).getAttribute( 'href' ) );
+		const json = await request.get( await page.locator( '.axle-license-exports a', { hasText: 'JSON' } ).getAttribute( 'href' ) );
 		expect( leaks( await json.text() ) ).toEqual( [] );
 
 		const report = await rest( 'GET', '/axle-license-tracker/v1/report' );
@@ -337,13 +338,16 @@ test.describe( 'Axle License Tracker', () => {
 
 		expect( leaks( wp( 'axle-license-tracker', 'export', '--format=csv' ) ) ).toEqual( [] );
 		expect( leaks( wp( 'axle-license-tracker', 'show', ID.edd, '--format=json' ) ) ).toEqual( [] );
-		expect( leaks( wpEval( 'global $wpdb; echo wp_json_encode( $wpdb->get_col( "SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_key LIKE \'_alc_%\'" ) );' ) ) ).toEqual( [] );
+		expect( leaks( wpEval( 'global $wpdb; echo wp_json_encode( $wpdb->get_col( "SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_key LIKE \'_axle_license_%\'" ) );' ) ) ).toEqual( [] );
 
-		if ( abilities() ) {
-			const ability = await rest( 'GET', '/wp-abilities/v1/abilities/axle-license-tracker/get-license-report/run' );
-			expect( ability.status ).toBe( 200 );
-			expect( leaks( JSON.stringify( ability.body ) ) ).toEqual( [] );
+		// The REST report holds states, dates, costs and fingerprints, and nothing about people or the server.
+		expect( Object.keys( report.body ).sort() ).toEqual( [ 'components', 'generated', 'name', 'plugin', 'site', 'totals' ] );
+		for ( const component of report.body.components ) {
+			expect( Object.keys( component ).filter( ( key ) => ! REMOTE_FIELDS.includes( key ) ) ).toEqual( [] );
 		}
+
+		// No abilities: nothing can be run remotely through the Abilities API.
+		expect( wpEval( '$n = function_exists( "wp_get_abilities" ) ? array_map( static function ( $a ) { return $a->get_name(); }, wp_get_abilities() ) : array(); echo count( preg_grep( "#^axle-license-tracker/#", $n ) );' ) ).toBe( '0' );
 	} );
 
 	test( 'the License reporter can read the report and nothing else', async ( { browser } ) => {
@@ -380,12 +384,6 @@ test.describe( 'Axle License Tracker', () => {
 		const editor = await appPasswordClient( 'alc-editor', 'Editor tools' );
 		try {
 			expect( ( await editor.call( 'GET', '/axle-license-tracker/v1/report' ) ).status ).toBe( 403 );
-			if ( abilities() ) {
-				expect( ( await editor.call( 'GET', '/wp-abilities/v1/abilities/axle-license-tracker/get-license-report/run' ) ).status ).toBe( 403 );
-				const update = await editor.call( 'POST', '/wp-abilities/v1/abilities/axle-license-tracker/update-license-details/run', { input: { component: ID.edd, details: { owner: 'Editor' } } } );
-				expect( update.status ).toBe( 403 );
-				expect( meta( ID.edd, '_alc_owner' ) ).toBe( 'Bean There' );
-			}
 		} finally {
 			await editor.dispose();
 		}
@@ -400,47 +398,11 @@ test.describe( 'Axle License Tracker', () => {
 		}
 	} );
 
-	test( 'abilities report, list, update and ignore', async ( { rest } ) => {
-		test.skip( ! abilities(), 'The Abilities API arrived in WordPress 6.9.' );
-
-		const listed = await rest( 'GET', '/wp-abilities/v1/abilities/axle-license-tracker/get-license-report' );
-		expect( listed.body.meta.annotations ).toMatchObject( { readonly: true } );
-
-		const expiring = await rest( 'GET', '/wp-abilities/v1/abilities/axle-license-tracker/list-expiring/run?input[days]=10' );
-		expect( expiring.status ).toBe( 200 );
-		expect( expiring.body.map( ( entry ) => entry.id ) ).toEqual( expect.arrayContaining( [ ID.freemius, ID.edd ] ) );
-
-		const one = await rest( 'GET', `/wp-abilities/v1/abilities/axle-license-tracker/get-component/run?input[component]=${ encodeURIComponent( ID.blocked ) }` );
-		expect( one.body ).toMatchObject( { id: ID.blocked, risk: 'blocked' } );
-
-		const updated = await rest( 'POST', '/wp-abilities/v1/abilities/axle-license-tracker/update-license-details/run', { input: { component: ID.blocked, details: { owner: 'Client', seats: 2 } } } );
-		expect( updated.status ).toBe( 200 );
-		expect( updated.body ).toMatchObject( { owner: 'Client', seats: 2 } );
-		expect( meta( ID.blocked, '_alc_owner' ) ).toBe( 'Client' );
-
-		const invalid = await rest( 'POST', '/wp-abilities/v1/abilities/axle-license-tracker/update-license-details/run', { input: { component: ID.blocked, details: { renewal: '31-12-2027' } } } );
-		expect( invalid.status ).toBe( 500 );
-		expect( invalid.body.code ).toBe( 'axle_license_tracker_invalid' );
-
-		const ignored = await rest( 'POST', '/wp-abilities/v1/abilities/axle-license-tracker/ignore-component/run', { input: { component: ID.blocked, note: 'Agent test' } } );
-		expect( ignored.body.ignored ).toBe( true );
-		expect( meta( ID.blocked, '_alc_ignored' ) ).toMatchObject( { note: 'Agent test' } );
-		await rest( 'POST', '/wp-abilities/v1/abilities/axle-license-tracker/ignore-component/run', { input: { component: ID.blocked, ignore: false } } );
-		expect( meta( ID.blocked, '_alc_ignored' ) ).toBeNull();
-
-		const recheck = await rest( 'POST', '/wp-abilities/v1/abilities/axle-license-tracker/recheck-licenses/run' );
-		expect( recheck.status ).toBe( 200 );
-		expect( recheck.body.totals.blocked ).toBe( 1 );
-
-		const missing = await rest( 'GET', '/wp-abilities/v1/abilities/axle-license-tracker/get-component/run?input[component]=plugin:nope/nope.php' );
-		expect( missing.status ).toBe( 404 );
-	} );
-
 	test( 'the dashboard widget lists the next renewals and what needs a look', async ( { page } ) => {
 		await page.goto( '/wp-admin/index.php' );
 		const widget = page.locator( '#axle_license_tracker' );
 		await expect( widget ).toContainText( 'Needs a look' );
-		await expect( widget.locator( 'li', { hasText: 'ALC Freemius Fixture' } ).locator( '.alc-state-expired' ) ).toBeVisible();
+		await expect( widget.locator( 'li', { hasText: 'ALC Freemius Fixture' } ).locator( '.axle-license-state-expired' ) ).toBeVisible();
 		await expect( widget.locator( 'li', { hasText: 'ALC EDD Fixture' } ).locator( `time.axle-time[datetime^="${ day( 7 ) }"]` ) ).toBeVisible();
 	} );
 
@@ -448,9 +410,9 @@ test.describe( 'Axle License Tracker', () => {
 		seed.setFreemius( 200 );
 		await page.goto( SCREEN );
 		await page.getByRole( 'button', { name: 'Check again' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'Licenses checked again.' );
-		await expect( row( page, ID.freemius ).locator( '.alc-state-valid' ) ).toBeVisible();
-		expect( meta( ID.freemius, '_alc_state' ) ).toBe( 'valid' );
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'Licenses checked again.' );
+		await expect( row( page, ID.freemius ).locator( '.axle-license-state-valid' ) ).toBeVisible();
+		expect( meta( ID.freemius, '_axle_license_state' ) ).toBe( 'valid' );
 		expect( Number( wpEval( 'echo get_site_transient( "update_plugins" )->last_checked;' ) ) ).toBeGreaterThan( Date.now() / 1000 - 120 );
 		seed.setFreemius( -1 );
 	} );
@@ -462,8 +424,8 @@ test.describe( 'Axle License Tracker', () => {
 
 		const erased = JSON.parse( wpEval( '$e = apply_filters( "wp_privacy_personal_data_erasers", array() ); echo wp_json_encode( call_user_func( $e["axle-license-tracker"]["callback"], "owner@example.com", 1 ) );' ) );
 		expect( erased.items_removed ).toBe( true );
-		expect( meta( ID.edd, '_alc_owner_email' ) ).toBeNull();
-		expect( meta( ID.edd, '_alc_owner' ) ).toBe( 'Bean There' );
+		expect( meta( ID.edd, '_axle_license_owner_email' ) ).toBeNull();
+		expect( meta( ID.edd, '_axle_license_owner' ) ).toBe( 'Bean There' );
 	} );
 
 	test( 'the Licenses screen has a Help tab, a Get started card and a link on the Plugins screen', async ( { page } ) => {
@@ -475,12 +437,12 @@ test.describe( 'Axle License Tracker', () => {
 		await expect( page.locator( '#tab-link-axle-license-tracker-states' ) ).toBeVisible();
 		await page.locator( '#contextual-help-link' ).click();
 
-		const steps = page.locator( '.alc-steps' );
+		const steps = page.locator( '.axle-license-steps' );
 		await expect( steps ).toContainText( 'Get started' );
 		await expect( steps.locator( '.axle-step' ) ).toHaveCount( 4 );
 		await expect( steps.locator( '.axle-step' ).first().locator( '.axle-badge--good' ) ).toHaveText( 'Done' );
 		await steps.getByRole( 'button', { name: 'Dismiss this card' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'The Get started card is hidden.' );
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'The Get started card is hidden.' );
 		await expect( steps ).toHaveCount( 0 );
 		expect( wp( 'user', 'meta', 'get', '1', 'axle_license_tracker_steps_dismissed' ) ).toBe( '1' );
 		succeeds( 'user', 'meta', 'delete', '1', 'axle_license_tracker_steps_dismissed' );
@@ -500,10 +462,10 @@ test.describe( 'Axle License Tracker', () => {
 		expect( forecast.totals.USD ).toBe( 10000 );
 		expect( forecast.totals.EUR ).toBeGreaterThanOrEqual( 11 * 1000 );
 		expect( forecast.no_date.map( ( item ) => item.name ) ).toContain( 'ALC Silent Fixture' );
-		await expect( page.locator( '.alc-tile-total' ) ).toHaveCount( 2 );
-		await expect( page.locator( '.alc-forecast tbody tr' ) ).toHaveCount( 12 );
-		await expect( page.locator( '.alc-forecast' ).getByText( 'ALC EDD Fixture' ) ).toBeVisible();
-		await expect( page.locator( '.alc-left-out [data-group="no_date"]' ) ).toContainText( 'ALC Silent Fixture' );
+		await expect( page.locator( '.axle-license-tile-total' ) ).toHaveCount( 2 );
+		await expect( page.locator( '.axle-license-forecast tbody tr' ) ).toHaveCount( 12 );
+		await expect( page.locator( '.axle-license-forecast' ).getByText( 'ALC EDD Fixture' ) ).toBeVisible();
+		await expect( page.locator( '.axle-license-left-out [data-group="no_date"]' ) ).toContainText( 'ALC Silent Fixture' );
 
 		// The same numbers as a CSV, with the left-out items after the charges.
 		const href = await page.getByRole( 'link', { name: 'Download CSV' } ).getAttribute( 'href' );
@@ -526,10 +488,10 @@ test.describe( 'Axle License Tracker', () => {
 			expect( ( await anonymous.get( '/?axle-license-tracker-ics=' + 'a'.repeat( 40 ) ) ).status() ).toBe( 404 );
 
 			await page.goto( `${ SCREEN }&tab=costs` );
-			await expect( page.locator( '.alc-feed' ) ).toContainText( 'The calendar feed is off' );
+			await expect( page.locator( '.axle-license-feed' ) ).toContainText( 'The calendar feed is off' );
 			await page.getByRole( 'button', { name: 'Turn on the calendar feed' } ).click();
-			await expect( page.locator( '.alc-notice' ) ).toContainText( 'The calendar feed is on.' );
-			const url = await page.locator( '#alc-feed-url' ).inputValue();
+			await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'The calendar feed is on.' );
+			const url = await page.locator( '#axle-license-feed-url' ).inputValue();
 			expect( url ).toMatch( /\?axle-license-tracker-ics=[A-Za-z0-9]{40}$/ );
 			expect( JSON.parse( wp( 'option', 'get', 'axle_license_tracker_feed', '--format=json' ) ).token ).toHaveLength( 40 );
 
@@ -547,24 +509,24 @@ test.describe( 'Axle License Tracker', () => {
 
 			// A new link kills the old one, through the in-place confirm step.
 			const regenerate = page.getByRole( 'button', { name: 'Make a new link', exact: true } );
-			await expect( page.locator( '#alc-confirm-regenerate' ) ).toBeHidden();
+			await expect( page.locator( '#axle-license-confirm-regenerate' ) ).toBeHidden();
 			await regenerate.click();
-			await expect( page.locator( '#alc-confirm-regenerate' ) ).toBeFocused();
-			await expect( page.locator( '#alc-confirm-regenerate' ) ).toContainText( 'This cannot be undone' );
-			await page.locator( '#alc-confirm-regenerate' ).getByRole( 'button', { name: 'Cancel' } ).click();
-			await expect( page.locator( '#alc-confirm-regenerate' ) ).toBeHidden();
+			await expect( page.locator( '#axle-license-confirm-regenerate' ) ).toBeFocused();
+			await expect( page.locator( '#axle-license-confirm-regenerate' ) ).toContainText( 'This cannot be undone' );
+			await page.locator( '#axle-license-confirm-regenerate' ).getByRole( 'button', { name: 'Cancel' } ).click();
+			await expect( page.locator( '#axle-license-confirm-regenerate' ) ).toBeHidden();
 			await expect( regenerate ).toBeFocused();
 			await regenerate.click();
-			await page.locator( '#alc-confirm-regenerate' ).getByRole( 'button', { name: 'Make a new link' } ).click();
-			await expect( page.locator( '.alc-notice' ) ).toContainText( 'The link is new.' );
-			const fresh = await page.locator( '#alc-feed-url' ).inputValue();
+			await page.locator( '#axle-license-confirm-regenerate' ).getByRole( 'button', { name: 'Make a new link' } ).click();
+			await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'The link is new.' );
+			const fresh = await page.locator( '#axle-license-feed-url' ).inputValue();
 			expect( fresh ).not.toBe( url );
 			expect( ( await anonymous.get( url.replace( /^https?:\/\/[^/]+/, '' ) ) ).status() ).toBe( 404 );
 			expect( ( await anonymous.get( fresh.replace( /^https?:\/\/[^/]+/, '' ) ) ).status() ).toBe( 200 );
 
-			await page.locator( '.alc-confirm-trigger[data-alc-confirm="alc-confirm-disable"]' ).click();
-			await page.locator( '#alc-confirm-disable' ).getByRole( 'button', { name: 'Turn off the feed' } ).click();
-			await expect( page.locator( '.alc-notice' ) ).toContainText( 'The calendar feed is off.' );
+			await page.locator( '.axle-license-confirm-trigger[data-axle-license-confirm="axle-license-confirm-disable"]' ).click();
+			await page.locator( '#axle-license-confirm-disable' ).getByRole( 'button', { name: 'Turn off the feed' } ).click();
+			await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'The calendar feed is off.' );
 			expect( ( await anonymous.get( fresh.replace( /^https?:\/\/[^/]+/, '' ) ) ).status() ).toBe( 404 );
 			expect( wp( 'axle-license-tracker', 'feed', 'status' ) ).toBe( 'off' );
 		} finally {
@@ -588,12 +550,12 @@ test.describe( 'Axle License Tracker', () => {
 		// Off by default: the tab explains, and one button turns it on.
 		await page.goto( `${ SCREEN }&tab=sites` );
 		await expect( page.getByRole( 'heading', { name: 'The hub is off' } ) ).toBeVisible();
-		await expect( page.locator( '.alc-wrap' ).getByText( 'Add a site' ) ).toHaveCount( 0 );
+		await expect( page.locator( '.axle-license-wrap' ).getByText( 'Add a site' ) ).toHaveCount( 0 );
 		await page.getByRole( 'button', { name: 'Turn on the hub' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'The hub is on.' );
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'The hub is on.' );
 		expect( JSON.parse( wp( 'option', 'get', 'axle_license_tracker_settings', '--format=json' ) ).hub ).toBe( true );
 		expect( wpEval( 'echo (bool) wp_next_scheduled( "axle_license_tracker_hub_sync" ) ? 1 : 0;' ) ).toBe( '1' );
-		await expect( page.locator( '.alc-sites' ) ).toContainText( 'No other sites yet' );
+		await expect( page.locator( '.axle-license-sites' ) ).toContainText( 'No other sites yet' );
 
 		// This same site is its own remote. Inside the Docker network it answers as http://wp/, for the web and the CLI container alike.
 		await page.getByLabel( 'Site address' ).fill( 'http://wp/' );
@@ -601,22 +563,22 @@ test.describe( 'Axle License Tracker', () => {
 		await page.getByLabel( 'Application password' ).fill( password );
 		await page.getByLabel( 'Name (optional)' ).fill( 'Loopback' );
 		await page.getByRole( 'button', { name: 'Add site and check it' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( /Loopback was added and reported \d+ licenses?\./ );
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( /Loopback was added and reported \d+ licenses?\./ );
 		secretsGone();
 		expect( wp( 'option', 'get', 'axle_license_tracker_hub_sites', '--format=json' ) ).toContain( '"secret":"v1:' );
 
-		const siteRow = page.locator( '.alc-sites-table tr[data-site]' ).first();
+		const siteRow = page.locator( '.axle-license-sites-table tr[data-site]' ).first();
 		await expect( siteRow ).toContainText( 'Loopback' );
 		await expect( siteRow.locator( '.axle-badge--good' ) ).toHaveText( 'Reached' );
 		await expect( siteRow.locator( 'time.axle-time' ).first() ).toBeVisible();
 
 		// The licenses of both sites in one table, and the same key found on both.
-		const licenses = page.locator( '.alc-hub-table' );
+		const licenses = page.locator( '.axle-license-hub-table' );
 		await expect( licenses.locator( 'tr', { hasText: 'ALC EDD Fixture' } ) ).toHaveCount( 2 );
 		await expect( licenses.locator( 'tr', { hasText: 'ALC EDD Fixture' } ).first() ).toContainText( 'On 2 sites' );
-		await expect( page.locator( '.alc-hub-dups' ) ).toContainText( 'The same license on several sites' );
-		await expect( page.locator( '.alc-hub-costs' ) ).toContainText( 'USD' );
-		await expect( page.locator( '.alc-tile-sites .axle-stat__value' ) ).toHaveText( '2' );
+		await expect( page.locator( '.axle-license-hub-dups' ) ).toContainText( 'The same license on several sites' );
+		await expect( page.locator( '.axle-license-hub-costs' ) ).toContainText( 'USD' );
+		await expect( page.locator( '.axle-license-tile-sites .axle-stat__value' ) ).toHaveText( '2' );
 
 		await page.getByLabel( 'Search licenses' ).fill( 'Freemius' );
 		await page.getByRole( 'button', { name: 'Filter' } ).click();
@@ -628,7 +590,7 @@ test.describe( 'Axle License Tracker', () => {
 		await expect( licenses.locator( 'tbody tr' ) ).not.toHaveCount( 0 );
 		await expect( licenses.locator( 'tbody tr[data-site="local"]' ) ).not.toHaveCount( 0 );
 
-		// CLI and abilities agree, and neither shows a password or a key.
+		// Neither the CLI, the screen nor the stored reports show a password or a key.
 		const listed = JSON.parse( wp( 'axle-license-tracker', 'hub', 'list', '--format=json' ) );
 		expect( listed ).toHaveLength( 1 );
 		expect( listed[ 0 ].failures ).toBe( 0 );
@@ -636,41 +598,38 @@ test.describe( 'Axle License Tracker', () => {
 		const dups = JSON.parse( wp( 'axle-license-tracker', 'hub', 'licenses', '--duplicates', '--format=json' ) );
 		expect( dups.length ).toBeGreaterThan( 0 );
 		expect( wp( 'axle-license-tracker', 'hub', 'sync', '--all' ) ).toContain( 'Fetched 1 sites.' );
-		if ( abilities() ) {
-			const hub = await page.request.get( '/index.php?rest_route=/wp-abilities/v1/abilities/axle-license-tracker/get-hub-report/run', { headers: { 'X-WP-Nonce': ( await ( await page.request.get( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text() ).trim() } } );
-			expect( hub.status() ).toBe( 200 );
-			const body = JSON.stringify( await hub.json() );
-			expect( body ).not.toContain( password );
-			expect( body ).not.toMatch( /secret|ALCEDDKEY|sk_ALCFREEMIUSSECRET/ );
-			expect( body ).toContain( 'Loopback' );
-		}
+		expect( await page.content() ).not.toContain( password );
+		const stored = wp( 'option', 'get', `axle_license_tracker_hub_data_${ listed[ 0 ].id }`, '--format=json' );
+		expect( stored ).toContain( '"components"' );
+		expect( stored ).not.toContain( password );
+		expect( stored ).not.toMatch( /ALCEDDKEY|sk_ALCFREEMIUSSECRET|owner@example\.com/ );
 
 		// Remove: the in-place confirm step says what is lost, then the site, password and data are gone.
 		const id = listed[ 0 ].id;
 		await page.goto( `${ SCREEN }&tab=sites` );
-		const trigger = page.locator( `[data-alc-confirm="alc-remove-${ id }"]` );
+		const trigger = page.locator( `[data-axle-license-confirm="axle-license-remove-${ id }"]` );
 		await page.evaluate( () => {
 			window.confirmEvents = [];
 			window.wp.hooks.addAction( 'axleLicenseTracker.confirmOpened', 'e2e', ( opened ) => window.confirmEvents.push( 'open:' + opened ) );
 			window.wp.hooks.addAction( 'axleLicenseTracker.confirmClosed', 'e2e', ( closed ) => window.confirmEvents.push( 'close:' + closed ) );
 		} );
 		await trigger.click();
-		const confirm = page.locator( `#alc-remove-${ id }` );
+		const confirm = page.locator( `#axle-license-remove-${ id }` );
 		await expect( confirm ).toBeFocused();
 		await expect( confirm ).toContainText( 'This cannot be undone' );
 		await page.keyboard.press( 'Escape' );
 		await expect( confirm ).toBeHidden();
 		await expect( trigger ).toBeFocused();
-		expect( await page.evaluate( () => window.confirmEvents ) ).toEqual( [ `open:alc-remove-${ id }`, `close:alc-remove-${ id }` ] );
+		expect( await page.evaluate( () => window.confirmEvents ) ).toEqual( [ `open:axle-license-remove-${ id }`, `close:axle-license-remove-${ id }` ] );
 		expect( listedIds() ).toContain( id );
 		await trigger.click();
 		await confirm.getByRole( 'button', { name: 'Remove Loopback' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'Loopback was removed, with its password and its licenses.' );
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'Loopback was removed, with its password and its licenses.' );
 		expect( listedIds() ).not.toContain( id );
 		expect( wpEval( `echo get_option( "axle_license_tracker_hub_data_${ id }", "none" );` ) ).toBe( 'none' );
 
 		// Turning the hub off keeps the Sites tab but offers Undo.
-		await page.locator( '.alc-sites' ).waitFor();
+		await page.locator( '.axle-license-sites' ).waitFor();
 		wp( 'axle-license-tracker', 'hub', 'add', 'http://wp/', '--username=alc-hub-reporter', `--password=${ password }`, '--label=Again' );
 		await page.goto( `${ SCREEN }&tab=settings` );
 		await page.getByLabel( 'Use this site as a hub for the licenses of other sites' ).uncheck();
@@ -691,10 +650,10 @@ test.describe( 'Axle License Tracker', () => {
 		await page.getByLabel( 'User name' ).fill( 'nobody' );
 		await page.getByLabel( 'Application password' ).fill( 'abcd efgh ijkl mnop' );
 		await page.getByRole( 'button', { name: 'Add site and check it' } ).click();
-		await expect( page.locator( '.alc-notice' ) ).toContainText( 'was added, but the first check failed' );
-		const failed = page.locator( '.alc-sites-table tr[data-site]' ).first();
+		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'was added, but the first check failed' );
+		const failed = page.locator( '.axle-license-sites-table tr[data-site]' ).first();
 		await expect( failed.locator( '.axle-badge--error' ) ).toHaveText( 'Could not be reached' );
-		await expect( failed.locator( '.alc-error' ) ).toContainText( 'could not be reached' );
+		await expect( failed.locator( '.axle-license-error' ) ).toContainText( 'could not be reached' );
 		const [ site ] = JSON.parse( wp( 'axle-license-tracker', 'hub', 'list', '--format=json' ) );
 		expect( site.failures ).toBe( 1 );
 		const next = Number( wpEval( `$s = get_option( "axle_license_tracker_hub_sites" ); echo $s[ "${ site.id }" ]["next"] - time();` ) );
@@ -718,7 +677,7 @@ test.describe( 'Axle License Tracker', () => {
 			await page.getByLabel( 'User name' ).fill( 'nobody' );
 			await page.getByLabel( 'Application password' ).fill( 'abcd efgh ijkl mnop' );
 			await page.getByRole( 'button', { name: 'Add site and check it' } ).click();
-			await expect( page.locator( '.alc-notice' ) ).toContainText( 'points inside a private network' );
+			await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'points inside a private network' );
 			await expect( page.getByLabel( 'Site address' ) ).toHaveValue( 'https://localhost/' );
 			await expect( page.getByLabel( 'Application password' ) ).toHaveValue( '' );
 			expect( succeeds( 'axle-license-tracker', 'hub', 'add', 'http://example.com', '--username=a', '--password=b' ) ).toBe( false );
@@ -729,7 +688,7 @@ test.describe( 'Axle License Tracker', () => {
 		}
 	} );
 
-	test( 'the report a License reporter reads has no emails and no paths', async () => {
+	test( 'the report a License reporter reads has no owners, emails or paths', async () => {
 		people.push( 'alc-redact-reporter' );
 		succeeds( 'user', 'delete', 'alc-redact-reporter', '--yes' );
 		wp( 'user', 'create', 'alc-redact-reporter', 'alc-redact-reporter@example.com', '--role=axle_license_reporter', '--user_pass=reporter-pass-8' );
@@ -742,7 +701,9 @@ test.describe( 'Axle License Tracker', () => {
 			expect( body ).not.toMatch( /@example\.com|pat@agency|billing@/ );
 			expect( body ).not.toMatch( /\/var\/www|wp-content\/plugins\// );
 			expect( body ).not.toMatch( /ALCEDDKEY|sk_ALCFREEMIUSSECRET/ );
-			expect( report.body.components.find( ( component ) => component.id === ID.edd ).owner ).toBe( 'Pat' );
+			// People are not part of what a hub needs: the owner is left out entirely.
+			expect( report.body.components.find( ( component ) => component.id === ID.edd ) ).not.toHaveProperty( 'owner' );
+			expect( body ).not.toContain( 'Pat' );
 		} finally {
 			await reporter.dispose();
 			wp( 'axle-license-tracker', 'set', ID.edd, '--owner=Bean There', '--account-email=billing@example.com' );
@@ -764,10 +725,27 @@ test.describe( 'Axle License Tracker', () => {
 		}
 	} );
 
+	test( 'records stored under the earlier short names move to the new ones once', async () => {
+		const id = wpEval( `
+			$id = wp_insert_post( array( "post_type" => "alc_license", "post_status" => "publish", "post_title" => "plugin:old/old.php", "meta_input" => array( "_alc_component" => "plugin:old/old.php", "_alc_owner" => "Old owner" ) ) );
+			delete_option( "axle_license_tracker_db_version" );
+			echo (int) $id;` );
+		try {
+			// Any load of the plugin runs the move.
+			wpEval( 'echo 1;' );
+			expect( wpEval( `echo get_post_type( ${ id } );` ) ).toBe( 'axle_license_record' );
+			expect( wpEval( `echo get_post_meta( ${ id }, "_axle_license_owner", true );` ) ).toBe( 'Old owner' );
+			expect( wpEval( `echo metadata_exists( "post", ${ id }, "_alc_owner" ) ? "old" : "none";` ) ).toBe( 'none' );
+			expect( wp( 'option', 'get', 'axle_license_tracker_db_version' ) ).toBe( '1' );
+		} finally {
+			wpEval( `wp_delete_post( ${ id }, true );` );
+		}
+	} );
+
 	test( 'uninstall removes options, records, cron events and the role', () => {
 		const state = () =>
 			wpEval(
-				'echo wp_json_encode( array( get_option( "axle_license_tracker_settings", null ), get_option( "axle_license_tracker_detection", null ) !== null, count( get_posts( array( "post_type" => "alc_license", "post_status" => "any", "numberposts" => -1, "fields" => "ids" ) ) ) > 0, (bool) wp_next_scheduled( "axle_license_tracker_daily" ), (bool) get_role( "axle_license_reporter" ) ) );'
+				'echo wp_json_encode( array( get_option( "axle_license_tracker_settings", null ), get_option( "axle_license_tracker_detection", null ) !== null, count( get_posts( array( "post_type" => "axle_license_record", "post_status" => "any", "numberposts" => -1, "fields" => "ids" ) ) ) > 0, (bool) wp_next_scheduled( "axle_license_tracker_daily" ), (bool) get_role( "axle_license_reporter" ) ) );'
 			);
 		wp( 'option', 'update', 'axle_license_tracker_settings', '{"digest":true}', '--format=json' );
 		wp( 'option', 'update', 'axle_license_tracker_hub_sites', '{"s1":{"id":"s1"}}', '--format=json' );
@@ -778,12 +756,13 @@ test.describe( 'Axle License Tracker', () => {
 		expect( state() ).toBe( '[{"digest":true},true,true,true,true]' );
 
 		// Run uninstall.php itself: `wp plugin uninstall` would delete the mounted source folder.
-		wpEval( 'define( "WP_UNINSTALL_PLUGIN", "axle-license-tracker/axle-license-tracker.php" ); include WP_PLUGIN_DIR . "/axle-license-tracker/uninstall.php";' );
+		// The count runs in the same request: the plugin stays active here, so a later request would store its data version again.
+		const left = wpEval( 'define( "WP_UNINSTALL_PLUGIN", "axle-license-tracker/axle-license-tracker.php" ); include WP_PLUGIN_DIR . "/axle-license-tracker/uninstall.php"; global $wpdb; echo (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE \'axle\\_license\\_tracker\\_%\'" );' );
+		expect( left ).toBe( '0' );
 		expect( state() ).toBe( '[null,false,false,false,false]' );
-		expect( wpEval( 'global $wpdb; echo (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE \'axle\\_license\\_tracker\\_%\'" );' ) ).toBe( '0' );
 		expect( wpEval( 'echo (int) wp_next_scheduled( "axle_license_tracker_hub_sync" );' ) ).toBe( '0' );
 		expect( wpEval( 'echo (int) metadata_exists( "user", 1, "axle_license_tracker_steps_dismissed" );' ) ).toBe( '0' );
-		expect( wpEval( 'global $wpdb; echo (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key LIKE \'\\_alc\\_%\'" );' ) ).toBe( '0' );
+		expect( wpEval( 'global $wpdb; echo (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key LIKE \'\\_axle\\_license\\_%\'" );' ) ).toBe( '0' );
 
 		// Activating again puts the role and the daily check back.
 		wp( 'plugin', 'deactivate', 'axle-license-tracker' );

@@ -12,7 +12,7 @@ use AryanX\Axle\LicenseTracker\Adapters\LicenseState;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Builds the rows the screen, the report, the abilities and WP-CLI show, and
+ * Builds the rows the screen, the report and WP-CLI show, and
  * keeps the per-component records in step: last state and risk, when they
  * changed, and the key fingerprint.
  *
@@ -229,13 +229,13 @@ class Tracker {
 				continue;
 			}
 			$this->licenses->ensure( $id );
-			$this->licenses->set_meta( $id, '_alc_key_fp', '' !== $row['fingerprint'] ? $row['fingerprint'] : null );
+			$this->licenses->set_meta( $id, '_axle_license_key_fp', '' !== $row['fingerprint'] ? $row['fingerprint'] : null );
 
-			$old_state = (string) $this->licenses->meta( $id, '_alc_state', '' );
+			$old_state = (string) $this->licenses->meta( $id, '_axle_license_state', '' );
 			if ( $old_state !== $row['state'] ) {
-				$this->licenses->set_meta( $id, '_alc_state', $row['state'] );
-				$this->licenses->set_meta( $id, '_alc_state_since', $now );
-				$this->licenses->set_meta( $id, '_alc_alerts_sent', null );
+				$this->licenses->set_meta( $id, '_axle_license_state', $row['state'] );
+				$this->licenses->set_meta( $id, '_axle_license_state_since', $now );
+				$this->licenses->set_meta( $id, '_axle_license_alerts_sent', null );
 
 				/**
 				 * Fires when a component's license state changes. Old is '' the first time it is seen.
@@ -256,9 +256,9 @@ class Tracker {
 				}
 			}
 
-			$old_risk = (string) $this->licenses->meta( $id, '_alc_risk', '' );
+			$old_risk = (string) $this->licenses->meta( $id, '_axle_license_risk', '' );
 			if ( $old_risk !== $row['risk'] ) {
-				$this->licenses->set_meta( $id, '_alc_risk', $row['risk'] );
+				$this->licenses->set_meta( $id, '_axle_license_risk', $row['risk'] );
 
 				/**
 				 * Fires when a component's update risk changes. Old is '' the first time it is seen.
@@ -331,7 +331,7 @@ class Tracker {
 		if ( $ignore ) {
 			$this->licenses->set_meta(
 				$id,
-				'_alc_ignored',
+				'_axle_license_ignored',
 				array(
 					'note' => mb_substr( sanitize_textarea_field( $note ), 0, 500 ),
 					'by'   => $user_id,
@@ -339,7 +339,7 @@ class Tracker {
 				)
 			);
 		} else {
-			$this->licenses->set_meta( $id, '_alc_ignored', null );
+			$this->licenses->set_meta( $id, '_axle_license_ignored', null );
 		}
 		$this->rows = null;
 		$this->licenses->flush();
@@ -482,9 +482,9 @@ class Tracker {
 
 		$risk = Risk::assess( $component, $detection, $license, $version, $this->updates->last_seen( $id ), $now );
 
-		$ignored = $this->licenses->meta( $id, '_alc_ignored', array() );
+		$ignored = $this->licenses->meta( $id, '_axle_license_ignored', array() );
 		$ignored = is_array( $ignored ) ? $ignored : array();
-		$since   = (int) $this->licenses->meta( $id, '_alc_state_since', 0 );
+		$since   = (int) $this->licenses->meta( $id, '_axle_license_state_since', 0 );
 
 		$source_key = (string) ( $details['purchase_source'] ?? '' );
 		$purchase   = Details::purchase_sources();

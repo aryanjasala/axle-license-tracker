@@ -136,7 +136,7 @@ class PluginsScreen implements Service {
 		 * @param array  $row  Component row.
 		 */
 		$text = (string) apply_filters( 'axle_license_tracker_blocked_update_message', $text, $row );
-		$out  = '<span class="alc-blocked-update"> <strong>' . esc_html( $text ) . '</strong>';
+		$out  = '<span class="axle-license-blocked-update"> <strong>' . esc_html( $text ) . '</strong>';
 
 		if ( Capability::can_manage() ) {
 			$account = '' !== $row['account_url'] ? $row['account_url'] : $row['license_url'];
@@ -228,7 +228,7 @@ class PluginsScreen implements Service {
 		}
 
 		return sprintf(
-			'<span class="axle-ui alc-pills"><a href="%1$s" class="alc-pill-link">%2$s</a> %3$s</span>',
+			'<span class="axle-ui axle-license-pills"><a href="%1$s" class="axle-license-pill-link">%2$s</a> %3$s</span>',
 			esc_url( Page::url( array( 'edit' => $id ) ) ),
 			Display::state( $row['state'] ),
 			Display::risk( $row['risk'] )

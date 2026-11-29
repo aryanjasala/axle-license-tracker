@@ -7,7 +7,6 @@
 
 namespace AryanX\Axle\LicenseTracker\Cli;
 
-use AryanX\Axle\LicenseTracker\Abilities;
 use AryanX\Axle\LicenseTracker\Details;
 use AryanX\Axle\LicenseTracker\Export;
 use AryanX\Axle\LicenseTracker\Forecast;
@@ -220,7 +219,7 @@ final class Command {
 	 */
 	public function expiring( $args, $assoc_args ): void {
 		unset( $args );
-		$list = Abilities::expiring( $this->tracker->tracked(), (int) ( $assoc_args['days'] ?? 30 ) );
+		$list = Report::expiring( $this->tracker->tracked(), (int) ( $assoc_args['days'] ?? 30 ) );
 		$this->output(
 			array_map(
 				static function ( array $entry ): array {

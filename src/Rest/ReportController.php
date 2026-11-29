@@ -14,10 +14,11 @@ use AryanX\Axle\LicenseTracker\Service;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * GET axle-license-tracker/v1/report: the same JSON as the get-license-report
- * ability. A user with the License reporter role (read plus the report
- * capability) can fetch it with an application password and nothing else,
- * which is what an agency hub needs.
+ * GET axle-license-tracker/v1/report: license states, renewal dates, costs and
+ * key fingerprints (Report::remote()), never a key. A user with the License
+ * reporter role (read plus the report capability) can fetch it with an
+ * application password and nothing else, which is what an agency hub needs.
+ * The route only reads; it changes nothing.
  */
 class ReportController implements Service {
 
@@ -57,6 +58,7 @@ class ReportController implements Service {
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'get' ),
 				'permission_callback' => array( Capability::class, 'can_read_report' ),
+				'args'                => array(),
 			)
 		);
 	}
@@ -67,6 +69,6 @@ class ReportController implements Service {
 	 * @return \WP_REST_Response
 	 */
 	public function get(): \WP_REST_Response {
-		return new \WP_REST_Response( $this->report->build() );
+		return new \WP_REST_Response( $this->report->remote() );
 	}
 }

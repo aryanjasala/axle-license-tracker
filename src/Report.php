@@ -1,6 +1,6 @@
 <?php
 /**
- * The license report: one JSON shape for REST, abilities, WP-CLI and exports.
+ * The license report: one JSON shape for WP-CLI and exports, and a smaller one for REST.
  *
  * @package AryanX\Axle\LicenseTracker
  */
@@ -19,6 +19,13 @@ class Report {
 	 * Fields of each component in the report.
 	 */
 	public const FIELDS = array( 'id', 'kind', 'name', 'version', 'active', 'type', 'vendor', 'sdk', 'source', 'state', 'state_note', 'as_of', 'stale', 'expires', 'latest', 'risk', 'risk_signals', 'renewal', 'days_left', 'cycle', 'cost', 'currency', 'auto_renew', 'seats', 'seats_used', 'plan', 'purchase_source', 'owner', 'fingerprint', 'ignored', 'sources' );
+
+	/**
+	 * Fields of each component a hub may read over REST: what the license is, its
+	 * state, renewal date, cost and key fingerprint. Never a key, a person, a note
+	 * or a server detail.
+	 */
+	public const REMOTE_FIELDS = array( 'id', 'kind', 'name', 'version', 'type', 'vendor', 'state', 'risk', 'expires', 'renewal', 'days_left', 'cycle', 'cost', 'currency', 'auto_renew', 'seats', 'seats_used', 'fingerprint', 'ignored' );
 
 	/**
 	 * Extra fields in the admin's own export.
@@ -78,6 +85,32 @@ class Report {
 	}
 
 	/**
+	 * The report a hub reads over REST: the same totals, and only REMOTE_FIELDS
+	 * for each component. The fields are cut after the report filter runs, so a
+	 * filter cannot add anything else to this answer.
+	 *
+	 * @return array site, name, generated, plugin, totals and components.
+	 */
+	public function remote(): array {
+		$report     = $this->build();
+		$components = array();
+		foreach ( (array) ( $report['components'] ?? array() ) as $component ) {
+			if ( is_array( $component ) ) {
+				$components[] = array_intersect_key( $component, array_flip( self::REMOTE_FIELDS ) );
+			}
+		}
+
+		return array(
+			'site'       => (string) ( $report['site'] ?? '' ),
+			'name'       => (string) ( $report['name'] ?? '' ),
+			'generated'  => (string) ( $report['generated'] ?? '' ),
+			'plugin'     => (string) ( $report['plugin'] ?? '' ),
+			'totals'     => (array) ( $report['totals'] ?? array() ),
+			'components' => $components,
+		);
+	}
+
+	/**
 	 * One row as a report entry.
 	 *
 	 * @param array $row     Row.
@@ -96,6 +129,31 @@ class Report {
 		}
 
 		return $entry;
+	}
+
+	/**
+	 * Rows that renew within some days, or are already expired, soonest first.
+	 *
+	 * @param array<string, array> $rows Rows.
+	 * @param int                  $days Days ahead.
+	 * @return array[] Report entries.
+	 */
+	public static function expiring( array $rows, int $days ): array {
+		$days = max( 0, min( 365, $days ) );
+		$list = array_filter(
+			$rows,
+			static function ( array $row ) use ( $days ): bool {
+				return ! $row['ignored'] && ( 'expired' === $row['state'] || ( null !== $row['days_left'] && $row['days_left'] >= 0 && $row['days_left'] <= $days ) );
+			}
+		);
+		usort(
+			$list,
+			static function ( array $a, array $b ): int {
+				return ( $a['days_left'] ?? -1 ) <=> ( $b['days_left'] ?? -1 );
+			}
+		);
+
+		return array_map( array( self::class, 'component' ), $list );
 	}
 
 	/**
