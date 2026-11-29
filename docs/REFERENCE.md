@@ -70,7 +70,7 @@ Dates in emails and notices use the site's date format (Settings > General), and
 Two moments where a license and an update meet. Neither asks a vendor anything: it reads the update data WordPress already holds and the stored license state.
 
 - **Before the date.** The 14, 7 and 1 day reminders add "Gravity Forms 2.9.4 is available now and will not be after 23 November 2026: rehearse it, then update." when the update has a download link and the stored license state is not expired, invalid or missing. The 30 day reminder does not, because the date is still far away (`axle_license_tracker_last_chance_days`).
-- **After a renewal.** When a license changes from expired to valid and the installed version is behind the newest one the update data or the vendor's cache names, a notice on Plugins and Themes and one email say "Renewed. Rehearse the jump from 2.6.1 to 2.9.4 first." The email goes out once per newest version (with the alerts setting). The notice has a Dismiss link and goes away when the site is up to date.
+- **After a renewal.** When a license changes from expired to valid and the installed version is behind the newest one the update data or the vendor's cache names, a notice on Plugins > Licenses and one email say "Renewed. Rehearse the jump from 2.6.1 to 2.9.4 first." The email goes out once per newest version (with the alerts setting). The notice shows on the plugin's own screen only. It can be dismissed (the close button and the Dismiss link both remember it) and goes away when the site is up to date.
 
 The link follows the person: with Update Rehearsal active, on the main site, and the person allowed to use it (its `update_rehearsal_capability`), it opens `tools.php?page=update-rehearsal&kind=update&plugin=<file>`. Otherwise people who can update plugins get a plain update link, and everyone else gets none. Emails are sent one per person for this reason; a recipient with no account gets the text and no link. Themes always get the plain link.
 
@@ -92,9 +92,9 @@ The Sites tab shows: sites and whether each could be reached (with the reason an
 
 **Duplicate keys.** Keys are compared by fingerprint, never by the key. A key on more than one site is listed with its sites. When a reader knows how many sites the plan allows (the `seats` it reports or you entered), a key on more sites than that is marked over its limit. When it does not, the screen only says "On 6 sites".
 
-**Credentials.** The application password is encrypted with AES-256-GCM using a key derived from the site's salts (and, when defined, the `AXLE_LICENSE_TRACKER_HUB_KEY` constant in wp-config.php). It is never shown again, never in the report, an export, an ability or the REST API, and it is deleted with the site. If the salts change, the saved password cannot be read any more: remove the site and add it again.
+**Credentials.** The application password is encrypted with AES-256-GCM using a key derived from the site's salts (and, when defined, the `AXLE_LICENSE_TRACKER_HUB_KEY` constant in wp-config.php). It is never shown again, never printed back into the form, never in the report, an export, WP-CLI output or the REST API, and it is deleted with the site. If the salts change, the saved password cannot be read any more: remove the site and add it again.
 
-**What a request can reach.** Only https addresses, with no user name or password in them, and no loopback, private or reserved addresses (checked when you add a site and again when the request is made, with core's own safe request). Requests wait 15 seconds, follow no redirects and read at most 1 MB. Use the `axle_license_tracker_hub_allow_private` filter to allow http and private addresses for local testing only.
+**What a request can reach.** Only https addresses, with no user name or password in them, and no loopback, private or reserved addresses (checked when you add a site and again when the request is made, with core's own safe request). Every request goes through `wp_safe_remote_get()`, waits 15 seconds, follows no redirects and reads at most 1 MB. Use the `axle_license_tracker_hub_allow_private` filter to allow http and private addresses for local testing only; it lets core's safe request accept that one address while the hub fetches it.
 
 **What is kept from a report.** Only known fields, each cleaned and cut to length: product, version, vendor, license state, update risk, renewal date, billing cycle, cost, currency, seats and key fingerprint, up to 500 components per site. Owner names and emails are not kept.
 
@@ -112,7 +112,7 @@ Off by default. On the Costs tab, "Turn on the calendar feed" makes a private li
 
 | Filter | Arguments | What it changes |
 | --- | --- | --- |
-| `axle_license_tracker_capability` | `( string $capability )` | Who sees Plugins > Licenses, changes details and runs the abilities. Default `manage_options` |
+| `axle_license_tracker_capability` | `( string $capability )` | Who sees Plugins > Licenses and changes details. Default `manage_options` |
 | `axle_license_tracker_report_capability` | `( string $capability )` | Who may read `axle-license-tracker/v1/report`. Default `axle_license_tracker_read_report` |
 | `axle_license_tracker_adapters` | `( Adapter[] $adapters )` | License readers, most specific first. Add your own (example below) |
 | `axle_license_tracker_signatures` | `( array $signatures )` | Code signatures for the scan: `id`, `label`, and `path` or `pattern` (a regular expression) |
@@ -230,29 +230,9 @@ add_filter( 'axle_license_tracker_adapters', function ( array $adapters ) {
 } );
 ```
 
-## Abilities (WordPress 6.9+)
-
-Category `axle-license-tracker`. Each needs the capability from `axle_license_tracker_capability`. None returns a key.
-
-| Ability | Annotations | Input | Returns |
-| --- | --- | --- | --- |
-| `axle-license-tracker/get-license-report` | readonly | none | The report: site, totals, components |
-| `axle-license-tracker/list-expiring` | readonly | `days` (0 to 365, default 30) | Components that renew within the days, and expired ones, soonest first |
-| `axle-license-tracker/get-component` | readonly | `component` | One component |
-| `axle-license-tracker/get-hub-report` | readonly | `days` (0 to 365, default 30) | Sites and whether each was reached, costs per currency and vendor, what renews soon and keys on several sites. Needs the hub on. No keys, no passwords |
-| `axle-license-tracker/get-cost-forecast` | readonly | `months` (1 to 24, default 12), `sites` (also count the hub's sites) | The cost forecast per month, vendor and currency, with what is left out |
-| `axle-license-tracker/sync-hub` | idempotent | `all` (default false) | Fetches the sites that are due, or all. Read only on the remote sites |
-| `axle-license-tracker/recheck-licenses` | idempotent | none | Totals after checking again |
-| `axle-license-tracker/update-license-details` | idempotent | `component`, `details` | The component after saving. An empty string clears a field |
-| `axle-license-tracker/ignore-component` | idempotent | `component`, `ignore` (default true), `note` | The component |
-
-```sh
-curl -u agent:"app password" "https://example.com/wp-json/wp-abilities/v1/abilities/axle-license-tracker/list-expiring/run?input[days]=14"
-```
-
 ## REST report and the License reporter role
 
-`GET /wp-json/axle-license-tracker/v1/report` returns the same JSON as the `get-license-report` ability, without emails, account links or notes. Free-text fields are also cleaned of email addresses and server paths, so a License reporter sees nothing a hub does not need. It needs the `axle_license_tracker_read_report` capability (or the manage capability). Activation adds a **License reporter** role with only `read` and that capability, so an agency can create one user with an application password that reads the report and nothing else. Use HTTPS.
+`GET /wp-json/axle-license-tracker/v1/report` returns `site`, `name`, `generated`, `plugin`, `totals` and `components`. Each component has only what a hub needs: `id`, `kind`, `name`, `version`, `type`, `vendor`, `state`, `risk`, `expires`, `renewal`, `days_left`, `cycle`, `cost`, `currency`, `auto_renew`, `seats`, `seats_used`, `fingerprint` and `ignored`. No license key, owner, email, account link, note or server path is ever in it, and the fields are cut after the `axle_license_tracker_report` filter runs, so a filter cannot add more. The route only reads. It needs the `axle_license_tracker_read_report` capability (or the manage capability). Activation adds a **License reporter** role with only `read` and that capability, so an agency can create one user with an application password that reads the report and nothing else. Use HTTPS.
 
 ## WP-CLI
 
@@ -286,11 +266,12 @@ curl -u agent:"app password" "https://example.com/wp-json/wp-abilities/v1/abilit
 | `axle_license_tracker_steps_dismissed` user meta | Whether a person hid the Get started card |
 | `AXLE_LICENSE_TRACKER_HUB_KEY` constant (optional) | Extra secret mixed into the key that encrypts hub passwords. Define it in wp-config.php |
 | `axle_license_tracker_detection` option (not autoloaded) | Scan results per component version, when each updater last answered, installed versions and since when, the last digest month |
-| `alc_license` posts (not public, not in REST) | One per tracked component. The component id is the title and `_alc_component`. Meta: the manual fields (`_alc_renewal`, `_alc_cost`, ...), `_alc_key_fp`, `_alc_ignored`, `_alc_reminders_sent`, `_alc_alerts_sent`, `_alc_state`, `_alc_risk`, `_alc_state_since`, `_alc_renewed`, `_alc_saved_by`, `_alc_saved_at` |
+| `axle_license_record` posts (not public, not in REST) | One per tracked component. The component id is the title and `_axle_license_component`. Meta: the manual fields (`_axle_license_renewal`, `_axle_license_cost`, ...), `_axle_license_key_fp`, `_axle_license_ignored`, `_axle_license_reminders_sent`, `_axle_license_alerts_sent`, `_axle_license_state`, `_axle_license_risk`, `_axle_license_state_since`, `_axle_license_renewed`, `_axle_license_saved_by`, `_axle_license_saved_at` |
+| `axle_license_tracker_db_version` option | The version of the stored data. Version 1 moved the records from the earlier `alc_license` post type and `_alc_` meta keys, once, on the first load after the update |
 | `axle_license_reporter` role, `axle_license_tracker_read_report` capability | Added on activation |
 | `axle_license_tracker_daily`, `axle_license_tracker_scan` and `axle_license_tracker_hub_sync` cron events | The daily check, the background scan and the hourly hub run (only while the hub is on) |
 
-Uninstalling deletes the options (hub sites, their data and the feed token included), the `alc_license` posts and their meta, the user meta, the cron events, the role and the capability, on every site of a network.
+Uninstalling deletes the options (hub sites, their data and the feed token included), the `axle_license_record` posts (and any left under the earlier `alc_license` name) and their meta, the user meta, the cron events, the role and the capability, on every site of a network.
 
 ## Privacy
 

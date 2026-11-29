@@ -218,7 +218,7 @@ final class RenewalTest extends LicenseTestCase {
 		$this->assertStringContainsString( 'Test good/good.php 2.9.4 is available now and will not be after ' . $date . ': rehearse it, then update.', $planned[0]['body'] );
 		$this->assertStringNotContainsString( gmdate( 'Y-m-d', time() + 7 * DAY_IN_SECONDS ), $planned[0]['body'] );
 
-		$this->licenses->set_meta( 'plugin:good/good.php', '_alc_reminders_sent', array() );
+		$this->licenses->set_meta( 'plugin:good/good.php', '_axle_license_reminders_sent', array() );
 		$this->renews_in( $tracker, 25 );
 		$planned = $reminders->run( true );
 		$this->assertCount( 1, $planned );

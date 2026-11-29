@@ -67,7 +67,7 @@ function resetData() {
 			// Not set.
 		}
 	}
-	wpEval( 'foreach ( get_posts( array( "post_type" => "alc_license", "post_status" => "any", "numberposts" => -1, "fields" => "ids" ) ) as $id ) { wp_delete_post( $id, true ); }' );
+	wpEval( 'foreach ( get_posts( array( "post_type" => "axle_license_record", "post_status" => "any", "numberposts" => -1, "fields" => "ids" ) ) as $id ) { wp_delete_post( $id, true ); }' );
 	wpEval( 'delete_site_transient( "update_plugins" ); delete_site_transient( "update_themes" );' );
 	// What the hub fetched from each remote site: one option per site.
 	wpEval( 'global $wpdb; $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( "axle_license_tracker_hub_data_" ) . "%" ) );' );

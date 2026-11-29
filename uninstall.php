@@ -25,11 +25,14 @@ function axle_license_tracker_uninstall_site(): void {
 	// Each person's "Get started" choice.
 	delete_metadata( 'user', 0, 'axle_license_tracker_steps_dismissed', '', true );
 
+	delete_option( 'axle_license_tracker_db_version' );
+
 	// One record per tracked component; wp_delete_post() takes its meta too.
+	// alc_license is the post type these records had before version 1 of the stored data.
 	do {
 		$axle_license_tracker_posts = get_posts(
 			array(
-				'post_type'      => 'alc_license',
+				'post_type'      => array( 'axle_license_record', 'alc_license' ),
 				'post_status'    => 'any',
 				'posts_per_page' => 100,
 				'fields'         => 'ids',

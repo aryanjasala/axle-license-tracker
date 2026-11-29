@@ -79,7 +79,7 @@ class HubScreen implements Service {
 	private function render_off(): void {
 		echo '<p class="axle-intro">' . esc_html__( 'See the licenses of all the sites you look after on one screen, so a lapsed license does not surprise you when a client asks why updates stopped.', 'axle-license-tracker' ) . '</p>';
 		echo '<section class="axle-card"><h2 class="axle-card__title">' . esc_html__( 'The hub is off', 'axle-license-tracker' ) . '</h2>';
-		echo '<div class="axle-empty alc-empty"><p>' . esc_html__( 'Turn it on, then add each site with the address and an application password of a user who has the License reporter role there. This site is shown next to them. Passwords are stored encrypted and never shown again.', 'axle-license-tracker' ) . '</p>';
+		echo '<div class="axle-empty axle-license-empty"><p>' . esc_html__( 'Turn it on, then add each site with the address and an application password of a user who has the License reporter role there. This site is shown next to them. Passwords are stored encrypted and never shown again.', 'axle-license-tracker' ) . '</p>';
 		printf( '<form method="post" action="%s"><input type="hidden" name="action" value="axle_license_tracker_hub_toggle"><input type="hidden" name="enable" value="1">', Parts::post_url() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
 		Parts::nonce( 'axle_license_tracker_hub_toggle' );
 		printf( '<button type="submit" class="button button-primary">%s</button></form></div></section>', esc_html__( 'Turn on the hub', 'axle-license-tracker' ) );
@@ -121,7 +121,7 @@ class HubScreen implements Service {
 		echo '<div class="axle-stats" role="group" aria-label="' . esc_attr__( 'Summary of all sites', 'axle-license-tracker' ) . '">';
 		foreach ( $stats as $stat ) {
 			printf(
-				'<div class="axle-stat%4$s alc-tile-%1$s"><span class="axle-stat__value">%2$s</span><span class="axle-stat__label">%3$s</span></div>',
+				'<div class="axle-stat%4$s axle-license-tile-%1$s"><span class="axle-stat__value">%2$s</span><span class="axle-stat__label">%3$s</span></div>',
 				esc_attr( $stat[0] ),
 				esc_html( $stat[1] ),
 				esc_html( $stat[2] ),
@@ -129,7 +129,7 @@ class HubScreen implements Service {
 			);
 		}
 		printf(
-			'<div class="axle-stat alc-tile-cost"><span class="axle-stat__value">%1$s</span><span class="axle-stat__label">%2$s</span></div>',
+			'<div class="axle-stat axle-license-tile-cost"><span class="axle-stat__value">%1$s</span><span class="axle-stat__label">%2$s</span></div>',
 			Parts::money_lines( $costs['currencies'] ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in money_lines().
 			esc_html__( 'a year, per currency', 'axle-license-tracker' )
 		);
@@ -142,19 +142,19 @@ class HubScreen implements Service {
 	 * @param array[] $sources Remote sites.
 	 */
 	private function render_sites( array $sources ): void {
-		echo '<section class="axle-card alc-sites"><h2 class="axle-card__title">' . esc_html__( 'Sites', 'axle-license-tracker' ) . '</h2>';
+		echo '<section class="axle-card axle-license-sites"><h2 class="axle-card__title">' . esc_html__( 'Sites', 'axle-license-tracker' ) . '</h2>';
 		if ( ! $sources ) {
-			echo '<div class="axle-empty alc-empty"><p>' . esc_html__( 'No other sites yet. Add the first one below: its address, and the user name and application password of a user with the License reporter role on that site.', 'axle-license-tracker' ) . '</p></div></section>';
+			echo '<div class="axle-empty axle-license-empty"><p>' . esc_html__( 'No other sites yet. Add the first one below: its address, and the user name and application password of a user with the License reporter role on that site.', 'axle-license-tracker' ) . '</p></div></section>';
 			return;
 		}
 
 		echo '<div class="axle-toolbar"><span class="axle-toolbar__end">';
-		printf( '<form method="post" action="%s" class="alc-busy-form" data-alc-busy="%s"><input type="hidden" name="action" value="axle_license_tracker_hub_sync"><input type="hidden" name="all" value="1">', Parts::post_url(), esc_attr__( 'Fetching the sites. This can take a minute.', 'axle-license-tracker' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
+		printf( '<form method="post" action="%s" class="axle-license-busy-form" data-axle-license-busy="%s"><input type="hidden" name="action" value="axle_license_tracker_hub_sync"><input type="hidden" name="all" value="1">', Parts::post_url(), esc_attr__( 'Fetching the sites. This can take a minute.', 'axle-license-tracker' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
 		Parts::nonce( 'axle_license_tracker_hub_sync' );
-		printf( '<button type="submit" class="button">%s</button><span class="spinner alc-spinner"></span></form>', esc_html__( 'Sync all sites now', 'axle-license-tracker' ) );
+		printf( '<button type="submit" class="button">%s</button><span class="spinner axle-license-spinner"></span></form>', esc_html__( 'Sync all sites now', 'axle-license-tracker' ) );
 		echo '</span></div>';
 
-		echo '<div class="axle-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Remote sites', 'axle-license-tracker' ) . '"><table class="widefat striped alc-sites-table"><caption class="screen-reader-text">' . esc_html__( 'Sites in the hub and whether they could be reached', 'axle-license-tracker' ) . '</caption><thead><tr>';
+		echo '<div class="axle-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Remote sites', 'axle-license-tracker' ) . '"><table class="widefat striped axle-license-sites-table"><caption class="screen-reader-text">' . esc_html__( 'Sites in the hub and whether they could be reached', 'axle-license-tracker' ) . '</caption><thead><tr>';
 		foreach ( array( __( 'Site', 'axle-license-tracker' ), __( 'Status', 'axle-license-tracker' ), __( 'Licenses', 'axle-license-tracker' ), __( 'Last checked', 'axle-license-tracker' ), __( 'Next check', 'axle-license-tracker' ), __( 'Actions', 'axle-license-tracker' ) ) as $heading ) {
 			echo '<th scope="col">' . esc_html( $heading ) . '</th>';
 		}
@@ -168,20 +168,20 @@ class HubScreen implements Service {
 				$badge = '<span class="axle-badge axle-badge--info">' . esc_html__( 'Waiting for the first check', 'axle-license-tracker' ) . '</span>';
 			}
 
-			printf( '<tr data-site="%s"><td><strong>%s</strong><br><span class="alc-muted">%s</span></td><td>%s', esc_attr( $id ), esc_html( $source['label'] ), esc_html( $source['url'] ), $badge ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			printf( '<tr data-site="%s"><td><strong>%s</strong><br><span class="axle-license-muted">%s</span></td><td>%s', esc_attr( $id ), esc_html( $source['label'] ), esc_html( $source['url'] ), $badge ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 			if ( '' !== $source['error'] ) {
-				echo '<p class="alc-error">' . esc_html( $source['error'] ) . '</p>';
+				echo '<p class="axle-license-error">' . esc_html( $source['error'] ) . '</p>';
 			}
 			echo '</td><td>' . esc_html( (string) count( $source['components'] ) ) . '</td>';
 			echo '<td>' . AxleUi::relative_time( (int) $source['tried'], __( 'Not yet', 'axle-license-tracker' ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- relative_time() escapes.
 			$next = (int) ( $this->hub->sites()->get( $id )['next'] ?? 0 );
 			echo '<td>' . AxleUi::relative_time( $next, __( 'On the next run', 'axle-license-tracker' ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- relative_time() escapes.
-			printf( '<form method="post" action="%s" class="alc-inline-form alc-busy-form" data-alc-busy="%s"><input type="hidden" name="action" value="axle_license_tracker_hub_sync"><input type="hidden" name="site" value="%s">', Parts::post_url(), esc_attr__( 'Fetching the site.', 'axle-license-tracker' ), esc_attr( $id ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
+			printf( '<form method="post" action="%s" class="axle-license-inline-form axle-license-busy-form" data-axle-license-busy="%s"><input type="hidden" name="action" value="axle_license_tracker_hub_sync"><input type="hidden" name="site" value="%s">', Parts::post_url(), esc_attr__( 'Fetching the site.', 'axle-license-tracker' ), esc_attr( $id ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
 			Parts::nonce( 'axle_license_tracker_hub_sync' );
 			/* translators: %s: site name. */
-			printf( '<button type="submit" class="button-link">%1$s<span class="screen-reader-text"> %2$s</span></button><span class="spinner alc-spinner"></span></form> | ', esc_html__( 'Check now', 'axle-license-tracker' ), esc_html( sprintf( __( 'for %s', 'axle-license-tracker' ), $source['label'] ) ) );
+			printf( '<button type="submit" class="button-link">%1$s<span class="screen-reader-text"> %2$s</span></button><span class="spinner axle-license-spinner"></span></form> | ', esc_html__( 'Check now', 'axle-license-tracker' ), esc_html( sprintf( __( 'for %s', 'axle-license-tracker' ), $source['label'] ) ) );
 			Parts::confirm(
-				'alc-remove-' . $id,
+				'axle-license-remove-' . $id,
 				__( 'Remove', 'axle-license-tracker' ),
 				/* translators: %s: site name. */
 				sprintf( __( 'Remove %s from the hub?', 'axle-license-tracker' ), $source['label'] ),
@@ -208,7 +208,7 @@ class HubScreen implements Service {
 		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 		$site   = isset( $_GET['site'] ) ? sanitize_text_field( wp_unslash( $_GET['site'] ) ) : '';
 		$state  = isset( $_GET['state'] ) ? sanitize_key( wp_unslash( $_GET['state'] ) ) : '';
-		$soon   = isset( $_GET['soon'] ) && '1' === $_GET['soon'];
+		$soon   = isset( $_GET['soon'] ) && '1' === sanitize_key( wp_unslash( $_GET['soon'] ) );
 		$paged  = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
@@ -241,24 +241,24 @@ class HubScreen implements Service {
 			);
 		}
 
-		echo '<section class="axle-card alc-hub-licenses"><h2 class="axle-card__title">' . esc_html__( 'Licenses on all sites', 'axle-license-tracker' ) . '</h2>';
-		echo '<form method="get" class="axle-toolbar alc-hub-filters"><input type="hidden" name="page" value="' . esc_attr( Page::SLUG ) . '"><input type="hidden" name="tab" value="sites">';
-		printf( '<label for="alc-hub-search" class="screen-reader-text">%s</label><input type="search" id="alc-hub-search" name="s" value="%s" placeholder="%s">', esc_html__( 'Search licenses', 'axle-license-tracker' ), esc_attr( $search ), esc_attr__( 'Search product, vendor or site', 'axle-license-tracker' ) );
-		printf( '<label for="alc-hub-site" class="screen-reader-text">%s</label><select id="alc-hub-site" name="site"><option value="">%s</option><option value="%s"%s>%s</option>', esc_html__( 'Site', 'axle-license-tracker' ), esc_html__( 'All sites', 'axle-license-tracker' ), esc_attr( Overview::LOCAL ), selected( $site, Overview::LOCAL, false ), esc_html__( 'This site', 'axle-license-tracker' ) );
+		echo '<section class="axle-card axle-license-hub-licenses"><h2 class="axle-card__title">' . esc_html__( 'Licenses on all sites', 'axle-license-tracker' ) . '</h2>';
+		echo '<form method="get" class="axle-toolbar axle-license-hub-filters"><input type="hidden" name="page" value="' . esc_attr( Page::SLUG ) . '"><input type="hidden" name="tab" value="sites">';
+		printf( '<label for="axle-license-hub-search" class="screen-reader-text">%s</label><input type="search" id="axle-license-hub-search" name="s" value="%s" placeholder="%s">', esc_html__( 'Search licenses', 'axle-license-tracker' ), esc_attr( $search ), esc_attr__( 'Search product, vendor or site', 'axle-license-tracker' ) );
+		printf( '<label for="axle-license-hub-site" class="screen-reader-text">%s</label><select id="axle-license-hub-site" name="site"><option value="">%s</option><option value="%s"%s>%s</option>', esc_html__( 'Site', 'axle-license-tracker' ), esc_html__( 'All sites', 'axle-license-tracker' ), esc_attr( Overview::LOCAL ), selected( $site, Overview::LOCAL, false ), esc_html__( 'This site', 'axle-license-tracker' ) );
 		foreach ( $sources as $id => $source ) {
 			printf( '<option value="%s"%s>%s</option>', esc_attr( $id ), selected( $site, $id, false ), esc_html( $source['label'] ) );
 		}
 		echo '</select>';
-		printf( '<label for="alc-hub-state" class="screen-reader-text">%s</label><select id="alc-hub-state" name="state"><option value="">%s</option>', esc_html__( 'License state', 'axle-license-tracker' ), esc_html__( 'All states', 'axle-license-tracker' ) );
+		printf( '<label for="axle-license-hub-state" class="screen-reader-text">%s</label><select id="axle-license-hub-state" name="state"><option value="">%s</option>', esc_html__( 'License state', 'axle-license-tracker' ), esc_html__( 'All states', 'axle-license-tracker' ) );
 		foreach ( Tracker::STATES as $value ) {
 			printf( '<option value="%s"%s>%s</option>', esc_attr( $value ), selected( $state, $value, false ), esc_html( Messages::get( 'state_' . $value ) ) );
 		}
 		echo '</select>';
-		printf( '<label for="alc-hub-soon"><input type="checkbox" id="alc-hub-soon" name="soon" value="1"%s> %s</label>', checked( $soon, true, false ), esc_html__( 'Expired or renewing in 30 days', 'axle-license-tracker' ) );
+		printf( '<label for="axle-license-hub-soon"><input type="checkbox" id="axle-license-hub-soon" name="soon" value="1"%s> %s</label>', checked( $soon, true, false ), esc_html__( 'Expired or renewing in 30 days', 'axle-license-tracker' ) );
 		printf( '<span class="axle-toolbar__end"><button type="submit" class="button">%s</button></span></form>', esc_html__( 'Filter', 'axle-license-tracker' ) );
 
 		if ( ! $list ) {
-			echo '<div class="axle-empty alc-empty"><p>' . esc_html( $rows ? __( 'Nothing matches these filters. Clear them to see every license.', 'axle-license-tracker' ) : __( 'No licenses yet. Sites report their premium plugins and themes after the first check.', 'axle-license-tracker' ) ) . '</p></div></section>';
+			echo '<div class="axle-empty axle-license-empty"><p>' . esc_html( $rows ? __( 'Nothing matches these filters. Clear them to see every license.', 'axle-license-tracker' ) : __( 'No licenses yet. Sites report their premium plugins and themes after the first check.', 'axle-license-tracker' ) ) . '</p></div></section>';
 			return;
 		}
 
@@ -267,14 +267,14 @@ class HubScreen implements Service {
 		$paged = min( $paged, $pages );
 		$slice = array_slice( $list, ( $paged - 1 ) * self::PER_PAGE, self::PER_PAGE );
 
-		echo '<div class="axle-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Licenses on all sites', 'axle-license-tracker' ) . '"><table class="widefat striped alc-hub-table"><caption class="screen-reader-text">' . esc_html__( 'Licenses across all sites', 'axle-license-tracker' ) . '</caption><thead><tr>';
+		echo '<div class="axle-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Licenses on all sites', 'axle-license-tracker' ) . '"><table class="widefat striped axle-license-hub-table"><caption class="screen-reader-text">' . esc_html__( 'Licenses across all sites', 'axle-license-tracker' ) . '</caption><thead><tr>';
 		foreach ( array( __( 'Site', 'axle-license-tracker' ), __( 'Plugin or theme', 'axle-license-tracker' ), __( 'Vendor', 'axle-license-tracker' ), __( 'License', 'axle-license-tracker' ), __( 'Renews', 'axle-license-tracker' ), __( 'Cost', 'axle-license-tracker' ), __( 'Same key elsewhere', 'axle-license-tracker' ) ) as $heading ) {
 			echo '<th scope="col">' . esc_html( $heading ) . '</th>';
 		}
 		echo '</tr></thead><tbody>';
 		foreach ( $slice as $row ) {
 			echo '<tr data-site="' . esc_attr( $row['site'] ) . '"><td>' . esc_html( $row['site_label'] ) . '</td>';
-			echo '<td><strong>' . esc_html( $row['name'] ) . '</strong> <span class="alc-muted">' . esc_html( $row['version'] ) . '</span></td>';
+			echo '<td><strong>' . esc_html( $row['name'] ) . '</strong> <span class="axle-license-muted">' . esc_html( $row['version'] ) . '</span></td>';
 			echo '<td>' . esc_html( $row['vendor'] ) . '</td>';
 			echo '<td>' . Display::state( $row['state'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display escapes.
 			echo '<td>' . Parts::date( $row['renewal'], '' !== $row['cycle'] && 'lifetime' === $row['cycle'] ? __( 'Lifetime', 'axle-license-tracker' ) : __( 'No date', 'axle-license-tracker' ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in date().
@@ -315,7 +315,7 @@ class HubScreen implements Service {
 	 * @param array[] $dups Duplicate keys.
 	 */
 	private function render_duplicates( array $dups ): void {
-		echo '<section class="axle-card alc-hub-dups"><h2 class="axle-card__title">' . esc_html__( 'The same license on several sites', 'axle-license-tracker' ) . '</h2>';
+		echo '<section class="axle-card axle-license-hub-dups"><h2 class="axle-card__title">' . esc_html__( 'The same license on several sites', 'axle-license-tracker' ) . '</h2>';
 		echo '<p>' . esc_html__( 'A key is matched by its fingerprint, never by the key itself. When a plugin reports how many sites its plan allows, a key above that number is marked in red.', 'axle-license-tracker' ) . '</p>';
 		echo '<div class="axle-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Keys used on several sites', 'axle-license-tracker' ) . '"><table class="widefat striped"><caption class="screen-reader-text">' . esc_html__( 'Keys used on more than one site', 'axle-license-tracker' ) . '</caption><thead><tr>';
 		foreach ( array( __( 'Key', 'axle-license-tracker' ), __( 'Products', 'axle-license-tracker' ), __( 'Sites', 'axle-license-tracker' ), __( 'Plan allows', 'axle-license-tracker' ) ) as $heading ) {
@@ -343,9 +343,9 @@ class HubScreen implements Service {
 	 */
 	private function render_costs( array $rows ): void {
 		$costs = Overview::costs( $rows );
-		echo '<section class="axle-card alc-hub-costs"><h2 class="axle-card__title">' . esc_html__( 'What the licenses cost', 'axle-license-tracker' ) . '</h2>';
+		echo '<section class="axle-card axle-license-hub-costs"><h2 class="axle-card__title">' . esc_html__( 'What the licenses cost', 'axle-license-tracker' ) . '</h2>';
 		if ( ! $costs['vendors'] ) {
-			echo '<div class="axle-empty alc-empty"><p>' . esc_html__( 'No costs yet. Add a cost and a currency to a license on the site it belongs to and it shows up here.', 'axle-license-tracker' ) . '</p></div></section>';
+			echo '<div class="axle-empty axle-license-empty"><p>' . esc_html__( 'No costs yet. Add a cost and a currency to a license on the site it belongs to and it shows up here.', 'axle-license-tracker' ) . '</p></div></section>';
 			return;
 		}
 
@@ -385,9 +385,9 @@ class HubScreen implements Service {
 		delete_transient( 'axle_license_tracker_hubform_' . get_current_user_id() );
 		$form = is_array( $form ) ? $form : array();
 
-		echo '<section class="axle-card alc-hub-add"><h2 class="axle-card__title" id="alc-add-site">' . esc_html__( 'Add a site', 'axle-license-tracker' ) . '</h2>';
+		echo '<section class="axle-card axle-license-hub-add"><h2 class="axle-card__title" id="axle-license-add-site">' . esc_html__( 'Add a site', 'axle-license-tracker' ) . '</h2>';
 		echo '<p>' . esc_html__( 'On the other site, install Axle License Tracker, create a user with the License reporter role, then open that user\'s profile and create an application password. The role can read the license report and nothing else.', 'axle-license-tracker' ) . '</p>';
-		printf( '<form method="post" action="%s" class="alc-hub-form alc-busy-form" data-alc-busy="%s" aria-labelledby="alc-add-site"><input type="hidden" name="action" value="axle_license_tracker_hub_add">', Parts::post_url(), esc_attr__( 'Adding the site and fetching its licenses.', 'axle-license-tracker' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
+		printf( '<form method="post" action="%s" class="axle-license-hub-form axle-license-busy-form" data-axle-license-busy="%s" aria-labelledby="axle-license-add-site"><input type="hidden" name="action" value="axle_license_tracker_hub_add">', Parts::post_url(), esc_attr__( 'Adding the site and fetching its licenses.', 'axle-license-tracker' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
 		Parts::nonce( 'axle_license_tracker_hub_add' );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		$fields = array(
@@ -398,7 +398,7 @@ class HubScreen implements Service {
 		);
 		foreach ( $fields as $field ) {
 			printf(
-				'<tr><th scope="row"><label for="alc-site-%1$s">%2$s</label></th><td><input type="%3$s" id="alc-site-%1$s" name="%1$s" value="%4$s" class="%5$s" autocomplete="%6$s" aria-describedby="alc-site-%1$s-help"%7$s><p class="description" id="alc-site-%1$s-help">%8$s</p></td></tr>',
+				'<tr><th scope="row"><label for="axle-license-site-%1$s">%2$s</label></th><td><input type="%3$s" id="axle-license-site-%1$s" name="%1$s" value="%4$s" class="%5$s" autocomplete="%6$s" aria-describedby="axle-license-site-%1$s-help"%7$s><p class="description" id="axle-license-site-%1$s-help">%8$s</p></td></tr>',
 				esc_attr( $field[0] ),
 				esc_html( $field[1] ),
 				esc_attr( $field[2] ),
@@ -410,7 +410,7 @@ class HubScreen implements Service {
 			);
 		}
 		echo '</tbody></table>';
-		printf( '<p><button type="submit" class="button button-primary">%s</button><span class="spinner alc-spinner"></span></p></form></section>', esc_html__( 'Add site and check it', 'axle-license-tracker' ) );
+		printf( '<p><button type="submit" class="button button-primary">%s</button><span class="spinner axle-license-spinner"></span></p></form></section>', esc_html__( 'Add site and check it', 'axle-license-tracker' ) );
 	}
 
 	/**

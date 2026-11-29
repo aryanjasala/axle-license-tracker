@@ -78,8 +78,18 @@ class Remote {
 			),
 		);
 
-		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_remote_get_wp_remote_get -- Only when the owner allowed private addresses for local testing; vip_safe_wp_remote_get() exists only on VIP.
-		$response = Guard::allow_private( $url ) ? wp_remote_get( $endpoint, $args ) : wp_safe_remote_get( $endpoint, $args );
+		// Always the safe request: no redirects, and core refuses private addresses and
+		// odd ports. The local testing filter only lets core accept this one address.
+		$allow = Guard::allow_private( $url );
+		if ( $allow ) {
+			add_filter( 'http_request_host_is_external', array( self::class, 'allow_host' ), 10, 3 );
+			add_filter( 'http_allowed_safe_ports', array( self::class, 'allow_port' ), 10, 3 );
+		}
+		$response = wp_safe_remote_get( $endpoint, $args );
+		if ( $allow ) {
+			remove_filter( 'http_request_host_is_external', array( self::class, 'allow_host' ), 10 );
+			remove_filter( 'http_allowed_safe_ports', array( self::class, 'allow_port' ), 10 );
+		}
 		if ( is_wp_error( $response ) ) {
 			/* translators: %s: the error from the connection. */
 			return new \WP_Error( 'axle_license_tracker_unreachable', sprintf( __( 'The site could not be reached: %s', 'axle-license-tracker' ), wp_strip_all_tags( $response->get_error_message() ) ) );
@@ -103,6 +113,41 @@ class Remote {
 		}
 
 		return self::sanitize( json_decode( $body, true ) );
+	}
+
+	/**
+	 * Lets core's safe request reach a private address, only while the hub fetches
+	 * a site the axle_license_tracker_hub_allow_private filter allowed.
+	 *
+	 * @param bool   $external Whether core treats the host as external.
+	 * @param string $host     Host.
+	 * @param string $url      Address.
+	 * @return bool
+	 */
+	public static function allow_host( $external, $host = '', $url = '' ): bool {
+		unset( $host );
+
+		return (bool) $external || Guard::allow_private( (string) $url );
+	}
+
+	/**
+	 * Lets core's safe request use the port of a site the
+	 * axle_license_tracker_hub_allow_private filter allowed.
+	 *
+	 * @param mixed  $ports Ports core allows, an array of numbers from earlier filters.
+	 * @param string $host  Host.
+	 * @param string $url   Address.
+	 * @return int[]
+	 */
+	public static function allow_port( $ports, $host = '', $url = '' ): array {
+		unset( $host );
+		$ports = is_array( $ports ) ? $ports : array( 80, 443, 8080 );
+		$port  = (int) wp_parse_url( (string) $url, PHP_URL_PORT );
+		if ( $port > 0 && Guard::allow_private( (string) $url ) ) {
+			$ports[] = $port;
+		}
+
+		return $ports;
 	}
 
 	/**

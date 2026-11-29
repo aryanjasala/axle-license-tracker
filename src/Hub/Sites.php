@@ -139,6 +139,11 @@ class Sites {
 			return new \WP_Error( 'axle_license_tracker_limit', __( 'The hub is full. Remove a site before adding another.', 'axle-license-tracker' ) );
 		}
 
+		$secret = Crypt::seal( $password );
+		if ( '' === $secret ) {
+			return new \WP_Error( 'axle_license_tracker_crypt', __( 'This server cannot encrypt, so it cannot keep a password safely. Ask your host to enable the PHP openssl extension.', 'axle-license-tracker' ) );
+		}
+
 		$label = trim( sanitize_text_field( $label ) );
 		if ( '' === $label ) {
 			$label = (string) wp_parse_url( $url, PHP_URL_HOST );
@@ -149,7 +154,7 @@ class Sites {
 			'url'    => $url,
 			'label'  => substr( $label, 0, 100 ),
 			'user'   => $user,
-			'secret' => Crypt::seal( $password ),
+			'secret' => $secret,
 			'added'  => time(),
 			'next'   => 0,
 			'fails'  => 0,

@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Renewal implements Service {
 
-	public const RECORD  = '_alc_renewed';
+	public const RECORD  = '_axle_license_renewed';
 	public const DISMISS = 'axle_license_tracker_dismiss_renewed';
 
 	/**
@@ -237,11 +237,11 @@ class Renewal implements Service {
 	}
 
 	/**
-	 * The notices on Plugins and Themes.
+	 * The notices, only on the plugin's own screen (Plugins > Licenses).
 	 */
 	public function notices(): void {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( ! $screen || ! in_array( $screen->id, array( 'plugins', 'themes', 'plugins-network', 'themes-network' ), true ) || ! Capability::can_manage() ) {
+		if ( ! $screen || 'plugins_page_' . Admin\Page::SLUG !== $screen->id || ! Capability::can_manage() ) {
 			return;
 		}
 
@@ -259,7 +259,7 @@ class Renewal implements Service {
 				self::DISMISS
 			);
 			printf(
-				'<div class="notice notice-warning alc-renewed-notice" data-component="%1$s"><p><strong>%2$s</strong> %3$s%4$s <a href="%5$s">%6$s</a></p></div>',
+				'<div class="notice notice-warning is-dismissible axle-license-renewed-notice" data-component="%1$s" data-axle-license-dismiss="%5$s"><p><strong>%2$s</strong> %3$s%4$s <a href="%5$s">%6$s</a></p></div>',
 				esc_attr( $row['id'] ),
 				esc_html( $row['name'] . ':' ),
 				esc_html(
@@ -270,7 +270,7 @@ class Renewal implements Service {
 						$item['to']
 					)
 				),
-				$link ? ' <a class="button button-small alc-renewed-link" href="' . esc_url( $link['url'] ) . '">' . esc_html( $link['label'] ) . '</a>' : '',
+				$link ? ' <a class="button button-small axle-license-renewed-link" href="' . esc_url( $link['url'] ) . '">' . esc_html( $link['label'] ) . '</a>' : '',
 				esc_url( $dismiss ),
 				esc_html__( 'Dismiss', 'axle-license-tracker' )
 			);
@@ -291,7 +291,7 @@ class Renewal implements Service {
 			$record['dismissed'] = true;
 			$this->licenses->set_meta( $id, self::RECORD, $record );
 		}
-		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url( 'plugins.php' ) );
+		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : Admin\Page::url() );
 		exit;
 	}
 }

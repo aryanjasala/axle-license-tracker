@@ -217,6 +217,8 @@ final class Plugin {
 	 * Registers the services.
 	 */
 	private function register(): void {
+		Upgrade::maybe_run();
+
 		$hub_screen   = new HubScreen( $this->hub );
 		$costs_screen = new CostsScreen( $this->hub, $this->calendar );
 		$services     = array(
@@ -236,7 +238,6 @@ final class Plugin {
 			new DashboardWidget( $this->tracker ),
 			new SiteHealth( $this->tracker, $this->hub ),
 			new ReportController( $this->report ),
-			new Abilities( $this->tracker, $this->report, $this->details, $this->hub ),
 		);
 
 		foreach ( $services as $service ) {

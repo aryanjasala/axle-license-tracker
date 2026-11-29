@@ -239,10 +239,10 @@ class Details {
 
 		$id = (string) $component['id'];
 		foreach ( $result['clean'] as $field => $value ) {
-			$this->licenses->set_meta( $id, '_alc_' . $field, '' === $value ? null : $value );
+			$this->licenses->set_meta( $id, '_axle_license_' . $field, '' === $value ? null : $value );
 		}
-		$this->licenses->set_meta( $id, '_alc_saved_by', $user_id );
-		$this->licenses->set_meta( $id, '_alc_saved_at', time() );
+		$this->licenses->set_meta( $id, '_axle_license_saved_by', $user_id );
+		$this->licenses->set_meta( $id, '_axle_license_saved_at', time() );
 
 		/**
 		 * Fires after license details were saved by hand.

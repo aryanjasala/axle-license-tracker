@@ -10,15 +10,15 @@ namespace AryanX\Axle\LicenseTracker;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One `alc_license` post per tracked component. The component id
+ * One `axle_license_record` post per tracked component. The component id
  * (plugin:dir/file.php or theme:stylesheet) is the title and the
- * `_alc_component` meta; WordPress sanitizes post_name, so it is not used to
+ * `_axle_license_component` meta; WordPress sanitizes post_name, so it is not used to
  * look rows up. Meta holds the manual fields, the key fingerprint, the ignore
  * note, the reminders already sent, and the last state and risk.
  */
 class Licenses implements Service {
 
-	public const POST_TYPE = 'alc_license';
+	public const POST_TYPE = 'axle_license_record';
 
 	/**
 	 * Post ids keyed by component id, loaded once per request.
@@ -35,7 +35,7 @@ class Licenses implements Service {
 	}
 
 	/**
-	 * Registers alc_license: not public, not in REST, no screens of its own.
+	 * Registers axle_license_record: not public, not in REST, no screens of its own.
 	 */
 	public function register_post_type(): void {
 		register_post_type(
@@ -77,7 +77,7 @@ class Licenses implements Service {
 					)
 				);
 				foreach ( $posts as $post_id ) {
-					$component = (string) get_post_meta( (int) $post_id, '_alc_component', true );
+					$component = (string) get_post_meta( (int) $post_id, '_axle_license_component', true );
 					if ( '' !== $component && ! isset( $this->ids[ $component ] ) ) {
 						$this->ids[ $component ] = (int) $post_id;
 					}
@@ -120,7 +120,7 @@ class Licenses implements Service {
 				'post_status' => 'publish',
 				'post_title'  => $component,
 				'post_name'   => sanitize_title( $component ),
-				'meta_input'  => array( '_alc_component' => $component ),
+				'meta_input'  => array( '_axle_license_component' => $component ),
 			),
 			false
 		);
@@ -182,7 +182,7 @@ class Licenses implements Service {
 			return $details;
 		}
 		foreach ( array_keys( Details::fields() ) as $field ) {
-			$value = $this->meta( $component, '_alc_' . $field, null );
+			$value = $this->meta( $component, '_axle_license_' . $field, null );
 			if ( null !== $value && '' !== $value ) {
 				$details[ $field ] = $value;
 			}

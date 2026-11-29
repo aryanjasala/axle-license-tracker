@@ -33,7 +33,7 @@ final class Display {
 			'not-applicable' => 'neutral',
 		);
 
-		return sprintf( '<span class="axle-badge axle-badge--%3$s alc-pill alc-state-%1$s">%2$s</span>', esc_attr( $state ), esc_html( Messages::get( 'state_' . $state ) ), esc_attr( $tones[ $state ] ?? 'neutral' ) );
+		return sprintf( '<span class="axle-badge axle-badge--%3$s axle-license-pill axle-license-state-%1$s">%2$s</span>', esc_attr( $state ), esc_html( Messages::get( 'state_' . $state ) ), esc_attr( $tones[ $state ] ?? 'neutral' ) );
 	}
 
 	/**
@@ -54,7 +54,7 @@ final class Display {
 			'blocked' => 'error',
 		);
 
-		return sprintf( '<span class="axle-badge axle-badge--%3$s alc-pill alc-risk-%1$s">%2$s</span>', esc_attr( $risk ), esc_html( Messages::get( 'risk_' . $risk ) ), esc_attr( $tones[ $risk ] ?? 'neutral' ) );
+		return sprintf( '<span class="axle-badge axle-badge--%3$s axle-license-pill axle-license-risk-%1$s">%2$s</span>', esc_attr( $risk ), esc_html( Messages::get( 'risk_' . $risk ) ), esc_attr( $tones[ $risk ] ?? 'neutral' ) );
 	}
 
 	/**
@@ -103,12 +103,12 @@ final class Display {
 		}
 
 		return sprintf(
-			'<span class="alc-cost" data-minor="%1$d" data-currency="%2$s" data-decimals="%3$d">%4$s</span>%5$s',
+			'<span class="axle-license-cost" data-minor="%1$d" data-currency="%2$s" data-decimals="%3$d">%4$s</span>%5$s',
 			$minor,
 			esc_attr( $currency ),
 			Details::decimals( $currency ),
 			esc_html( self::money( $minor, $currency ) ),
-			'' !== $suffix ? ' <span class="alc-muted">' . esc_html( $suffix ) . '</span>' : ''
+			'' !== $suffix ? ' <span class="axle-license-muted">' . esc_html( $suffix ) . '</span>' : ''
 		);
 	}
 
@@ -124,7 +124,7 @@ final class Display {
 			return '';
 		}
 
-		return ' <span class="alc-src">' . esc_html__( 'set by hand', 'axle-license-tracker' ) . '</span>';
+		return ' <span class="axle-license-src">' . esc_html__( 'set by hand', 'axle-license-tracker' ) . '</span>';
 	}
 
 	/**

@@ -149,7 +149,7 @@ class Page implements Service {
 	public function help(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Reading which view to describe.
 		$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
-		$edit = isset( $_GET['edit'] ) && '' !== $_GET['edit'];
+		$edit = isset( $_GET['edit'] ) && '' !== sanitize_text_field( wp_unslash( $_GET['edit'] ) );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$tabs = array(
@@ -251,7 +251,7 @@ class Page implements Service {
 		wp_enqueue_script( 'axle-license-tracker', $url . 'admin.js', array( 'wp-hooks', 'wp-a11y' ), VERSION, true );
 		$saved = null;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which notice to show.
-		if ( isset( $_GET['alc_notice'], $_GET['edit'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['alc_notice'] ) ) ) {
+		if ( isset( $_GET['axle_license_notice'], $_GET['edit'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['axle_license_notice'] ) ) ) {
 			$component = sanitize_text_field( wp_unslash( $_GET['edit'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$row       = $this->tracker->row( $component );
 			if ( $row ) {
@@ -288,7 +288,7 @@ class Page implements Service {
 		$edit = isset( $_GET['edit'] ) ? sanitize_text_field( wp_unslash( $_GET['edit'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		echo '<div class="wrap axle-ui alc-wrap">';
+		echo '<div class="wrap axle-ui axle-license-wrap">';
 		if ( '' !== $edit ) {
 			$this->render_edit( $edit );
 		} elseif ( 'settings' === $tab ) {
@@ -326,7 +326,7 @@ class Page implements Service {
 			} elseif ( $totals['premium'] > 0 ) {
 				echo '<span class="axle-status"><span class="axle-badge axle-badge--good">' . esc_html__( 'All licenses fine', 'axle-license-tracker' ) . '</span></span>';
 			}
-			printf( '<form method="post" action="%s" class="alc-inline-form"><input type="hidden" name="action" value="axle_license_tracker_recheck">', esc_url( admin_url( 'admin-post.php' ) ) );
+			printf( '<form method="post" action="%s" class="axle-license-inline-form"><input type="hidden" name="action" value="axle_license_tracker_recheck">', esc_url( admin_url( 'admin-post.php' ) ) );
 			Parts::nonce( 'axle_license_tracker_recheck' );
 			printf( '<button type="submit" class="page-title-action">%s</button></form>', esc_html__( 'Check again', 'axle-license-tracker' ) );
 		}
@@ -361,7 +361,7 @@ class Page implements Service {
 	 */
 	private function render_notice(): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a fixed message.
-		$notice = isset( $_GET['alc_notice'] ) ? sanitize_key( wp_unslash( $_GET['alc_notice'] ) ) : '';
+		$notice = isset( $_GET['axle_license_notice'] ) ? sanitize_key( wp_unslash( $_GET['axle_license_notice'] ) ) : '';
 		$undo   = '';
 		if ( 'custom' === $notice ) {
 			$custom = Parts::pull_notice();
@@ -376,7 +376,7 @@ class Page implements Service {
 			$text = Messages::get( $notice );
 			// Ignoring can be undone from the notice.
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only builds a link that carries its own nonce.
-			$component = 'ignored' === $notice && isset( $_GET['alc_c'] ) ? sanitize_text_field( wp_unslash( $_GET['alc_c'] ) ) : '';
+			$component = 'ignored' === $notice && isset( $_GET['axle_license_ignored'] ) ? sanitize_text_field( wp_unslash( $_GET['axle_license_ignored'] ) ) : '';
 			if ( '' !== $component && $this->tracker->row( $component ) ) {
 				$undo = wp_nonce_url(
 					add_query_arg(
@@ -394,7 +394,7 @@ class Page implements Service {
 			return;
 		}
 
-		printf( '<div class="notice notice-%1$s is-dismissible alc-notice" role="status"><p>%2$s%3$s</p></div>', esc_attr( $type ), esc_html( $text ), '' !== $undo ? ' <a href="' . esc_url( $undo ) . '" class="alc-undo">' . esc_html__( 'Undo', 'axle-license-tracker' ) . '</a>' : '' );
+		printf( '<div class="notice notice-%1$s is-dismissible axle-license-notice" role="status"><p>%2$s%3$s</p></div>', esc_attr( $type ), esc_html( $text ), '' !== $undo ? ' <a href="' . esc_url( $undo ) . '" class="axle-license-undo">' . esc_html__( 'Undo', 'axle-license-tracker' ) . '</a>' : '' );
 	}
 
 	/**
@@ -402,7 +402,7 @@ class Page implements Service {
 	 */
 	private function render_list(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Filters for a read-only view.
-		$view    = isset( $_GET['view'] ) && 'all' === $_GET['view'] ? 'all' : 'premium';
+		$view    = isset( $_GET['view'] ) && 'all' === sanitize_key( wp_unslash( $_GET['view'] ) ) ? 'all' : 'premium';
 		$filters = array();
 		foreach ( array( 'state', 'risk', 'vendor', 'owner' ) as $key ) {
 			$filters[ $key ] = isset( $_GET[ $key ] ) ? sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) : '';
@@ -453,7 +453,7 @@ class Page implements Service {
 		$this->render_filters( 'all' === $view ? $all : $tracked, $filters, $view );
 
 		if ( ! $rows ) {
-			echo '<div class="axle-empty alc-empty"><p>' . esc_html( array_filter( $filters ) ? __( 'Nothing matches these filters. Clear them to see every license.', 'axle-license-tracker' ) : Messages::get( 'no_premium' ) ) . '</p>';
+			echo '<div class="axle-empty axle-license-empty"><p>' . esc_html( array_filter( $filters ) ? __( 'Nothing matches these filters. Clear them to see every license.', 'axle-license-tracker' ) : Messages::get( 'no_premium' ) ) . '</p>';
 			if ( array_filter( $filters ) ) {
 				printf( '<a class="button" href="%s">%s</a>', esc_url( self::url( 'all' === $view ? array( 'view' => 'all' ) : array() ) ), esc_html__( 'Clear the filters', 'axle-license-tracker' ) );
 			} elseif ( 'all' !== $view ) {
@@ -465,7 +465,7 @@ class Page implements Service {
 		}
 
 		// Core's list-table markup: below 783 px each row becomes a card with a toggle for the details.
-		echo '<table class="wp-list-table widefat fixed striped alc-table"><caption class="screen-reader-text">' . esc_html__( 'Plugins and themes with their license state and update risk', 'axle-license-tracker' ) . '</caption><thead><tr>';
+		echo '<table class="wp-list-table widefat fixed striped axle-license-table"><caption class="screen-reader-text">' . esc_html__( 'Plugins and themes with their license state and update risk', 'axle-license-tracker' ) . '</caption><thead><tr>';
 		foreach ( self::columns() as $key => $heading ) {
 			printf( '<th scope="col" class="manage-column column-%1$s%2$s">%3$s</th>', esc_attr( $key ), 'name' === $key ? ' column-primary' : '', esc_html( $heading ) );
 		}
@@ -539,7 +539,7 @@ class Page implements Service {
 			return;
 		}
 
-		echo '<section class="axle-card alc-steps" aria-labelledby="alc-steps-title"><h2 class="axle-card__title" id="alc-steps-title">' . esc_html__( 'Get started', 'axle-license-tracker' ) . '</h2><ol class="axle-steps">';
+		echo '<section class="axle-card axle-license-steps" aria-labelledby="axle-license-steps-title"><h2 class="axle-card__title" id="axle-license-steps-title">' . esc_html__( 'Get started', 'axle-license-tracker' ) . '</h2><ol class="axle-steps">';
 		foreach ( $steps as $step ) {
 			printf( '<li class="axle-step"><div class="axle-step__body"><strong class="axle-step__title">%1$s</strong><p>%2$s</p></div>', esc_html( $step[0] ), esc_html( $step[1] ) );
 			if ( $step[2] ) {
@@ -550,7 +550,7 @@ class Page implements Service {
 			echo '</li>';
 		}
 		echo '</ol>';
-		printf( '<form method="post" action="%s" class="alc-steps-dismiss"><input type="hidden" name="action" value="axle_license_tracker_dismiss_steps">', Parts::post_url() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
+		printf( '<form method="post" action="%s" class="axle-license-steps-dismiss"><input type="hidden" name="action" value="axle_license_tracker_dismiss_steps">', Parts::post_url() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
 		Parts::nonce( 'axle_license_tracker_dismiss_steps' );
 		printf( '<button type="submit" class="button-link">%s</button></form></section>', esc_html__( 'Dismiss this card', 'axle-license-tracker' ) );
 	}
@@ -586,7 +586,7 @@ class Page implements Service {
 		echo '<div class="axle-stats" role="group" aria-label="' . esc_attr__( 'Summary', 'axle-license-tracker' ) . '">';
 		foreach ( $tiles as $tile ) {
 			printf(
-				'<div class="axle-stat%4$s alc-tile alc-tile-%1$s"><span class="axle-stat__value alc-tile-number">%2$d</span><span class="axle-stat__label alc-tile-label">%3$s</span></div>',
+				'<div class="axle-stat%4$s axle-license-tile axle-license-tile-%1$s"><span class="axle-stat__value axle-license-tile-number">%2$d</span><span class="axle-stat__label axle-license-tile-label">%3$s</span></div>',
 				esc_attr( $tile[0] ),
 				(int) $tile[1],
 				esc_html( $tile[2] ),
@@ -594,7 +594,7 @@ class Page implements Service {
 			);
 		}
 		printf(
-			'<div class="axle-stat alc-tile alc-tile-cost"><span class="axle-stat__value alc-tile-number">%1$s</span><span class="axle-stat__label alc-tile-label">%2$s</span></div>',
+			'<div class="axle-stat axle-license-tile axle-license-tile-cost"><span class="axle-stat__value axle-license-tile-number">%1$s</span><span class="axle-stat__label axle-license-tile-label">%2$s</span></div>',
 			$costs ? implode( '<br>', $costs ) : '0', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display::cost() escapes.
 			esc_html__( 'Yearly cost, per currency', 'axle-license-tracker' )
 		);
@@ -646,13 +646,13 @@ class Page implements Service {
 			}
 		}
 
-		echo '<form method="get" class="axle-toolbar alc-filters"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '">';
+		echo '<form method="get" class="axle-toolbar axle-license-filters"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '">';
 		if ( 'all' === $view ) {
 			echo '<input type="hidden" name="view" value="all">';
 		}
 		foreach ( $options as $key => $option ) {
 			asort( $option['values'] );
-			printf( '<label for="alc-filter-%1$s" class="screen-reader-text">%2$s</label><select id="alc-filter-%1$s" name="%1$s"><option value="">%3$s</option>', esc_attr( $key ), esc_html( $option['label'] ), esc_html( $option['all'] ) );
+			printf( '<label for="axle-license-filter-%1$s" class="screen-reader-text">%2$s</label><select id="axle-license-filter-%1$s" name="%1$s"><option value="">%3$s</option>', esc_attr( $key ), esc_html( $option['label'] ), esc_html( $option['all'] ) );
 			foreach ( $option['values'] as $value => $label ) {
 				printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( (string) $value ), selected( $filters[ $key ], (string) $value, false ), esc_html( (string) $label ) );
 			}
@@ -687,15 +687,15 @@ class Page implements Service {
 		$actions = array(
 			'edit'    => array( __( 'Edit details', 'axle-license-tracker' ), self::url( array( 'edit' => $row['id'] ) ) ),
 			'recheck' => array( __( 'Check again', 'axle-license-tracker' ), $recheck ),
-			'ignore'  => array( $row['ignored'] ? __( 'Stop ignoring', 'axle-license-tracker' ) : __( 'Ignore', 'axle-license-tracker' ), self::url( array( 'edit' => $row['id'] ) ) . '#alc-ignore' ),
+			'ignore'  => array( $row['ignored'] ? __( 'Stop ignoring', 'axle-license-tracker' ) : __( 'Ignore', 'axle-license-tracker' ), self::url( array( 'edit' => $row['id'] ) ) . '#axle-license-ignore' ),
 		);
 		if ( '' !== $row['license_url'] ) {
 			$actions['vendor'] = array( __( 'Open license page', 'axle-license-tracker' ), $row['license_url'] );
 		}
 
 		printf(
-			'<tr class="alc-row%1$s" data-component="%2$s" data-state="%3$s" data-risk="%4$s" data-vendor="%5$s">',
-			$row['ignored'] ? ' alc-ignored' : '',
+			'<tr class="axle-license-row%1$s" data-component="%2$s" data-state="%3$s" data-risk="%4$s" data-vendor="%5$s">',
+			$row['ignored'] ? ' axle-license-ignored' : '',
 			esc_attr( $row['id'] ),
 			esc_attr( $row['state'] ),
 			esc_attr( $row['risk'] ),
@@ -708,9 +708,9 @@ class Page implements Service {
 		};
 
 		// Name, with type and owner underneath and the row actions.
-		echo '<td class="column-name column-primary has-row-actions"><strong>' . esc_html( $row['name'] ) . '</strong> <span class="alc-muted">' . esc_html( $row['version'] ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+		echo '<td class="column-name column-primary has-row-actions"><strong>' . esc_html( $row['name'] ) . '</strong> <span class="axle-license-muted">' . esc_html( $row['version'] ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 		if ( $row['ignored'] ) {
-			echo ' <span class="axle-badge axle-badge--neutral alc-tag">' . esc_html__( 'Ignored', 'axle-license-tracker' ) . '</span>';
+			echo ' <span class="axle-badge axle-badge--neutral axle-license-tag">' . esc_html__( 'Ignored', 'axle-license-tracker' ) . '</span>';
 		}
 		$meta = Messages::get( 'type_' . $row['type'] ) . ' ' . ( 'theme' === $row['kind'] ? __( 'theme', 'axle-license-tracker' ) : __( 'plugin', 'axle-license-tracker' ) );
 		if ( 'bundled' === $row['type'] ) {
@@ -728,8 +728,8 @@ class Page implements Service {
 			/* translators: %d: seats bought. */
 			$meta .= ' · ' . sprintf( _n( '%d seat', '%d seats', $row['seats'], 'axle-license-tracker' ), $row['seats'] );
 		}
-		echo '<br><span class="alc-muted alc-meta">' . esc_html( $meta ) . '</span>';
-		echo '<div class="row-actions alc-row-actions">';
+		echo '<br><span class="axle-license-muted axle-license-meta">' . esc_html( $meta ) . '</span>';
+		echo '<div class="row-actions axle-license-row-actions">';
 		$links = array();
 		foreach ( $actions as $key => $action ) {
 			$links[] = sprintf(
@@ -748,35 +748,35 @@ class Page implements Service {
 		// Vendor.
 		echo '<td class="column-vendor"' . $colname( 'vendor' ) . '>' . esc_html( $row['vendor'] ) . Display::source( $row, 'vendor' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display escapes.
 		if ( '' !== $row['sdk'] && $row['sdk'] !== $row['vendor'] ) {
-			echo '<br><span class="alc-muted">' . esc_html( $row['sdk'] ) . '</span>';
+			echo '<br><span class="axle-license-muted">' . esc_html( $row['sdk'] ) . '</span>';
 		}
 		if ( $row['purchase_flag'] ) {
-			echo '<br><span class="alc-warn">' . esc_html( Messages::get( 'gpl_club' ) ) . '</span>';
+			echo '<br><span class="axle-license-warn">' . esc_html( Messages::get( 'gpl_club' ) ) . '</span>';
 		}
 		echo '</td>';
 
 		// License.
 		echo '<td class="column-license"' . $colname( 'license' ) . '>' . Display::state( $row['state'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display escapes.
 		if ( 'not-applicable' !== $row['state'] ) {
-			echo '<br><span class="alc-muted alc-age">' . Display::age( $row ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display escapes.
+			echo '<br><span class="axle-license-muted axle-license-age">' . Display::age( $row ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display escapes.
 		}
 		if ( '' !== $row['expires'] ) {
 			/* translators: %s: when, such as "in 3 weeks", or "never (lifetime)". */
-			echo '<br><span class="alc-muted">' . sprintf( esc_html__( 'Expires %s', 'axle-license-tracker' ), 'lifetime' === $row['expires'] ? esc_html__( 'never (lifetime)', 'axle-license-tracker' ) : Parts::date( $row['expires'] ) ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in date().
+			echo '<br><span class="axle-license-muted">' . sprintf( esc_html__( 'Expires %s', 'axle-license-tracker' ), 'lifetime' === $row['expires'] ? esc_html__( 'never (lifetime)', 'axle-license-tracker' ) : Parts::date( $row['expires'] ) ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in date().
 		}
 		if ( '' !== $row['state_note'] ) {
-			echo '<br><span class="alc-muted">' . esc_html( $row['state_note'] ) . '</span>';
+			echo '<br><span class="axle-license-muted">' . esc_html( $row['state_note'] ) . '</span>';
 		}
 		if ( '' !== $row['fingerprint'] ) {
 			/* translators: %s: key fingerprint. */
-			echo '<br><span class="alc-muted alc-fp">' . esc_html( sprintf( __( 'Key: %s', 'axle-license-tracker' ), Display::fingerprint( $row['fingerprint'] ) ) ) . '</span>';
+			echo '<br><span class="axle-license-muted axle-license-fp">' . esc_html( sprintf( __( 'Key: %s', 'axle-license-tracker' ), Display::fingerprint( $row['fingerprint'] ) ) ) . '</span>';
 		}
 		echo '</td>';
 
 		// Updates.
 		echo '<td class="column-updates"' . $colname( 'updates' ) . '>' . Display::risk( $row['risk'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display escapes.
 		foreach ( $row['risk_signals'] as $signal ) {
-			echo '<br><span class="alc-muted">' . esc_html( $signal ) . '</span>';
+			echo '<br><span class="axle-license-muted">' . esc_html( $signal ) . '</span>';
 		}
 		echo '</td>';
 
@@ -788,7 +788,7 @@ class Page implements Service {
 			echo esc_html__( 'Lifetime', 'axle-license-tracker' );
 		}
 		if ( '' !== $row['auto_renew'] ) {
-			echo '<br><span class="alc-muted">' . esc_html( 'yes' === $row['auto_renew'] ? __( 'Auto-renews', 'axle-license-tracker' ) : __( 'Manual renewal', 'axle-license-tracker' ) ) . '</span>';
+			echo '<br><span class="axle-license-muted">' . esc_html( 'yes' === $row['auto_renew'] ? __( 'Auto-renews', 'axle-license-tracker' ) : __( 'Manual renewal', 'axle-license-tracker' ) ) . '</span>';
 		}
 		echo '</td>';
 
@@ -803,7 +803,7 @@ class Page implements Service {
 	private function render_exports(): void {
 		$base = add_query_arg( 'action', 'axle_license_tracker_export', admin_url( 'admin-post.php' ) );
 		printf(
-			'<p class="alc-exports">%1$s <a href="%2$s">CSV</a> | <a href="%3$s">JSON</a> <span class="alc-muted">%4$s</span></p>',
+			'<p class="axle-license-exports">%1$s <a href="%2$s">CSV</a> | <a href="%3$s">JSON</a> <span class="axle-license-muted">%4$s</span></p>',
 			esc_html__( 'Export:', 'axle-license-tracker' ),
 			esc_url( wp_nonce_url( add_query_arg( 'format', 'csv', $base ), 'axle_license_tracker_export' ) ),
 			esc_url( wp_nonce_url( add_query_arg( 'format', 'json', $base ), 'axle_license_tracker_export' ) ),
@@ -835,7 +835,7 @@ class Page implements Service {
 		echo '<h1>' . esc_html__( 'Edit license details', 'axle-license-tracker' ) . '</h1><hr class="wp-header-end">';
 		echo '<p><a href="' . esc_url( self::url() ) . '">' . esc_html__( 'Back to Licenses', 'axle-license-tracker' ) . '</a></p>';
 		if ( ! $row ) {
-			echo '<div class="notice notice-error"><p>' . esc_html( Messages::get( 'not_found' ) ) . '</p></div>';
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( Messages::get( 'not_found' ) ) . '</p></div>';
 			return;
 		}
 		$this->render_notice();
@@ -849,8 +849,8 @@ class Page implements Service {
 		echo '<p class="axle-intro">' . esc_html__( 'Details you enter here win over what was detected. Leave a field empty to use the detected value.', 'axle-license-tracker' ) . '</p>';
 
 		// What detection found.
-		echo '<section class="axle-card"><h2 class="axle-card__title">' . esc_html( $row['name'] ) . ' <span class="alc-muted">' . esc_html( $row['version'] ) . '</span></h2>';
-		echo '<dl class="axle-facts alc-detected">';
+		echo '<section class="axle-card"><h2 class="axle-card__title">' . esc_html( $row['name'] ) . ' <span class="axle-license-muted">' . esc_html( $row['version'] ) . '</span></h2>';
+		echo '<dl class="axle-facts axle-license-detected">';
 		$facts = array(
 			__( 'Type', 'axle-license-tracker' )    => esc_html( Messages::get( 'type_' . $row['type'] ) ),
 			__( 'Vendor', 'axle-license-tracker' )  => esc_html( '' !== $row['vendor'] ? $row['vendor'] : __( 'Not detected', 'axle-license-tracker' ) ),
@@ -881,7 +881,7 @@ class Page implements Service {
 			return is_scalar( $row[ $field ] ?? '' ) ? (string) ( $row[ $field ] ?? '' ) : '';
 		};
 
-		printf( '<form method="post" action="%s" class="alc-edit" novalidate>', esc_url( admin_url( 'admin-post.php' ) ) );
+		printf( '<form method="post" action="%s" class="axle-license-edit" novalidate>', esc_url( admin_url( 'admin-post.php' ) ) );
 		echo '<input type="hidden" name="action" value="axle_license_tracker_save"><input type="hidden" name="component" value="' . esc_attr( $id ) . '">';
 		wp_nonce_field( 'axle_license_tracker_save' );
 		echo '<section class="axle-card"><h2 class="axle-card__title">' . esc_html__( 'Details', 'axle-license-tracker' ) . '</h2>';
@@ -919,7 +919,7 @@ class Page implements Service {
 
 		$field_row = function ( string $field, string $kind ) use ( $errors, $labels, $help, $detects, $value ): void {
 			$name     = 'details[' . $field . ']';
-			$field_id = 'alc-' . str_replace( '_', '-', $field );
+			$field_id = 'axle-license-' . str_replace( '_', '-', $field );
 			$describe = array();
 			if ( isset( $help[ $field ] ) ) {
 				$describe[] = $field_id . '-help';
@@ -976,13 +976,13 @@ class Page implements Service {
 					esc_attr( $field_id ),
 					esc_attr( $name ),
 					esc_attr( $current ),
-					in_array( $kind, array( 'int', 'currency' ), true ) ? 'small-text' : ( in_array( $kind, array( 'money', 'date' ), true ) ? 'alc-short' : 'regular-text' ),
+					in_array( $kind, array( 'int', 'currency' ), true ) ? 'small-text' : ( in_array( $kind, array( 'money', 'date' ), true ) ? 'axle-license-short' : 'regular-text' ),
 					$extra, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed strings.
 					$aria // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 				);
 			}
 			if ( isset( $errors[ $field ] ) ) {
-				echo '<p class="alc-error" id="' . esc_attr( $field_id . '-error' ) . '">' . esc_html( $errors[ $field ] ) . '</p>';
+				echo '<p class="axle-license-error" id="' . esc_attr( $field_id . '-error' ) . '">' . esc_html( $errors[ $field ] ) . '</p>';
 			}
 			if ( '' !== ( $detects[ $field ] ?? '' ) ) {
 				/* translators: %s: detected value. */
@@ -999,7 +999,7 @@ class Page implements Service {
 		$first = array_values( array_intersect( $first, array_keys( Details::fields() ) ) );
 		$rest  = array_values( array_diff( array_keys( Details::fields() ), $first ) );
 
-		echo '<table class="form-table alc-first" role="presentation"><tbody>';
+		echo '<table class="form-table axle-license-first" role="presentation"><tbody>';
 		foreach ( $first as $field ) {
 			$field_row( $field, Details::fields()[ $field ] );
 		}
@@ -1007,7 +1007,7 @@ class Page implements Service {
 
 		if ( $rest ) {
 			// Open it when a field inside has an error, so the message is not hidden.
-			printf( '<details class="alc-more"%s><summary>%s</summary>', array_intersect( $rest, array_keys( $errors ) ) ? ' open' : '', esc_html__( 'More details', 'axle-license-tracker' ) );
+			printf( '<details class="axle-license-more"%s><summary>%s</summary>', array_intersect( $rest, array_keys( $errors ) ) ? ' open' : '', esc_html__( 'More details', 'axle-license-tracker' ) );
 			echo '<table class="form-table" role="presentation"><tbody>';
 			foreach ( $rest as $field ) {
 				$field_row( $field, Details::fields()[ $field ] );
@@ -1019,8 +1019,8 @@ class Page implements Service {
 		echo '</form>';
 
 		// Ignore.
-		printf( '<form method="post" action="%s" class="axle-card alc-ignore-form">', esc_url( admin_url( 'admin-post.php' ) ) );
-		echo '<h2 class="axle-card__title" id="alc-ignore">' . esc_html__( 'Ignore', 'axle-license-tracker' ) . '</h2>';
+		printf( '<form method="post" action="%s" class="axle-card axle-license-ignore-form">', esc_url( admin_url( 'admin-post.php' ) ) );
+		echo '<h2 class="axle-card__title" id="axle-license-ignore">' . esc_html__( 'Ignore', 'axle-license-tracker' ) . '</h2>';
 		echo '<input type="hidden" name="action" value="axle_license_tracker_ignore"><input type="hidden" name="component" value="' . esc_attr( $id ) . '">';
 		wp_nonce_field( 'axle_license_tracker_ignore' );
 		if ( $row['ignored'] ) {
@@ -1030,12 +1030,12 @@ class Page implements Service {
 				echo '<p>' . esc_html( sprintf( __( 'Note: %s', 'axle-license-tracker' ), $row['ignore_note'] ) ) . '</p>';
 			}
 			echo '<input type="hidden" name="ignore" value="0">';
-			submit_button( __( 'Stop ignoring', 'axle-license-tracker' ), 'secondary', 'alc-ignore-submit', false );
+			submit_button( __( 'Stop ignoring', 'axle-license-tracker' ), 'secondary', 'axle-license-ignore-submit', false );
 		} else {
 			echo '<p>' . esc_html__( 'Ignore a component that needs no license, such as one you no longer pay for on purpose. It stays in the list but gets no reminders and does not count in the totals.', 'axle-license-tracker' ) . '</p>';
-			echo '<p><label for="alc-ignore-note">' . esc_html__( 'Why (optional)', 'axle-license-tracker' ) . '</label><br><textarea id="alc-ignore-note" name="note" rows="2" class="large-text"></textarea></p>';
+			echo '<p><label for="axle-license-ignore-note">' . esc_html__( 'Why (optional)', 'axle-license-tracker' ) . '</label><br><textarea id="axle-license-ignore-note" name="note" rows="2" class="large-text"></textarea></p>';
 			echo '<input type="hidden" name="ignore" value="1">';
-			submit_button( __( 'Ignore this component', 'axle-license-tracker' ), 'secondary', 'alc-ignore-submit', false );
+			submit_button( __( 'Ignore this component', 'axle-license-tracker' ), 'secondary', 'axle-license-ignore-submit', false );
 		}
 		echo '</form>';
 	}
@@ -1045,33 +1045,33 @@ class Page implements Service {
 	 */
 	private function render_settings(): void {
 		$settings = $this->settings->all();
-		printf( '<form method="post" action="%s" class="alc-settings">', esc_url( admin_url( 'admin-post.php' ) ) );
+		printf( '<form method="post" action="%s" class="axle-license-settings">', esc_url( admin_url( 'admin-post.php' ) ) );
 		echo '<input type="hidden" name="action" value="axle_license_tracker_settings">';
 		Parts::nonce( 'axle_license_tracker_settings' );
 		echo '<section class="axle-card"><h2 class="axle-card__title">' . esc_html__( 'Renewal reminders', 'axle-license-tracker' ) . '</h2>';
 		echo '<table class="form-table" role="presentation"><tbody>';
 
 		printf(
-			'<tr><th scope="row"><label for="alc-reminder-days">%1$s</label></th><td><input type="text" id="alc-reminder-days" name="reminder_days" value="%2$s" class="regular-text" aria-describedby="alc-reminder-days-help"><p class="description" id="alc-reminder-days-help">%3$s</p></td></tr>',
+			'<tr><th scope="row"><label for="axle-license-reminder-days">%1$s</label></th><td><input type="text" id="axle-license-reminder-days" name="reminder_days" value="%2$s" class="regular-text" aria-describedby="axle-license-reminder-days-help"><p class="description" id="axle-license-reminder-days-help">%3$s</p></td></tr>',
 			esc_html__( 'Remind before renewal', 'axle-license-tracker' ),
 			esc_attr( implode( ', ', $settings['reminder_days'] ) ),
 			esc_html__( 'Days before a renewal date when a reminder goes out, separated by commas. Each one is sent once.', 'axle-license-tracker' )
 		);
 		printf(
-			'<tr><th scope="row"><label for="alc-recipients">%1$s</label></th><td><input type="text" id="alc-recipients" name="recipients" value="%2$s" class="regular-text" aria-describedby="alc-recipients-help"><p class="description" id="alc-recipients-help">%3$s</p></td></tr>',
+			'<tr><th scope="row"><label for="axle-license-recipients">%1$s</label></th><td><input type="text" id="axle-license-recipients" name="recipients" value="%2$s" class="regular-text" aria-describedby="axle-license-recipients-help"><p class="description" id="axle-license-recipients-help">%3$s</p></td></tr>',
 			esc_html__( 'Also send to', 'axle-license-tracker' ),
 			esc_attr( implode( ', ', $settings['recipients'] ) ),
 			/* translators: %s: admin email address. */
 			esc_html( sprintf( __( 'Email addresses separated by commas. The site admin (%s) and each license\'s owner email always get them.', 'axle-license-tracker' ), (string) get_option( 'admin_email' ) ) )
 		);
 		echo '<tr><th scope="row">' . esc_html__( 'Emails', 'axle-license-tracker' ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Emails', 'axle-license-tracker' ) . '</legend>';
-		printf( '<label for="alc-alerts"><input type="checkbox" id="alc-alerts" name="alerts" value="1"%1$s> %2$s</label><br>', checked( $settings['alerts'], true, false ), esc_html__( 'Email when a license expires or a plugin stops getting updates', 'axle-license-tracker' ) );
-		printf( '<label for="alc-digest"><input type="checkbox" id="alc-digest" name="digest" value="1"%1$s> %2$s</label>', checked( $settings['digest'], true, false ), esc_html__( 'Send a monthly digest of every license', 'axle-license-tracker' ) );
+		printf( '<label for="axle-license-alerts"><input type="checkbox" id="axle-license-alerts" name="alerts" value="1"%1$s> %2$s</label><br>', checked( $settings['alerts'], true, false ), esc_html__( 'Email when a license expires or a plugin stops getting updates', 'axle-license-tracker' ) );
+		printf( '<label for="axle-license-digest"><input type="checkbox" id="axle-license-digest" name="digest" value="1"%1$s> %2$s</label>', checked( $settings['digest'], true, false ), esc_html__( 'Send a monthly digest of every license', 'axle-license-tracker' ) );
 		echo '</fieldset></td></tr>';
 		echo '</tbody></table></section>';
 		echo '<section class="axle-card"><h2 class="axle-card__title">' . esc_html__( 'Hub', 'axle-license-tracker' ) . '</h2><table class="form-table" role="presentation"><tbody>';
 		printf(
-			'<tr><th scope="row">%1$s</th><td><fieldset><legend class="screen-reader-text">%1$s</legend><label for="alc-hub"><input type="checkbox" id="alc-hub" name="hub" value="1"%2$s aria-describedby="alc-hub-help"> %3$s</label><p class="description" id="alc-hub-help">%4$s</p></fieldset></td></tr>',
+			'<tr><th scope="row">%1$s</th><td><fieldset><legend class="screen-reader-text">%1$s</legend><label for="axle-license-hub"><input type="checkbox" id="axle-license-hub" name="hub" value="1"%2$s aria-describedby="axle-license-hub-help"> %3$s</label><p class="description" id="axle-license-hub-help">%4$s</p></fieldset></td></tr>',
 			esc_html__( 'Other sites', 'axle-license-tracker' ),
 			checked( $settings['hub'], true, false ),
 			esc_html__( 'Use this site as a hub for the licenses of other sites', 'axle-license-tracker' ),
@@ -1101,7 +1101,7 @@ class Page implements Service {
 	 * @param array  $args   Extra query arguments.
 	 */
 	private function back( string $notice, array $args = array() ): void {
-		wp_safe_redirect( self::url( array_merge( $args, array( 'alc_notice' => $notice ) ) ) );
+		wp_safe_redirect( self::url( array_merge( $args, array( 'axle_license_notice' => $notice ) ) ) );
 		exit;
 	}
 
@@ -1178,7 +1178,7 @@ class Page implements Service {
 		// phpcs:enable WordPress.Security.NonceVerification
 
 		$this->tracker->ignore( $id, $ignore, $note, get_current_user_id() );
-		$this->back( $ignore ? 'ignored' : 'unignored', $ignore ? array( 'alc_c' => $id ) : array() );
+		$this->back( $ignore ? 'ignored' : 'unignored', $ignore ? array( 'axle_license_ignored' => $id ) : array() );
 	}
 
 	/**
@@ -1210,7 +1210,7 @@ class Page implements Service {
 	public function handle_export(): void {
 		$this->verify( 'axle_license_tracker_export' );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Checked in verify().
-		$format = isset( $_GET['format'] ) && 'json' === $_GET['format'] ? 'json' : 'csv';
+		$format = isset( $_GET['format'] ) && 'json' === sanitize_key( wp_unslash( $_GET['format'] ) ) ? 'json' : 'csv';
 
 		nocache_headers();
 		header( 'Content-Type: ' . ( 'json' === $format ? 'application/json' : 'text/csv' ) . '; charset=utf-8' );
