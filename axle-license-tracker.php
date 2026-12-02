@@ -3,7 +3,7 @@
  * Plugin Name:       Axle License Tracker
  * Plugin URI:        https://github.com/aryanjasala/axle-license-tracker
  * Description:       Tracks premium plugin and theme licenses: which ones are licensed, which have lapsed, which stopped getting updates, and what renews when. Reads only what is stored on the site; never activates or changes a key.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Aryan Jasala
@@ -19,7 +19,7 @@ namespace AryanX\Axle\LicenseTracker;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '1.0.0';
+const VERSION     = '1.0.1';
 const PLUGIN_FILE = __FILE__;
 
 // PSR-4: AryanX\Axle\LicenseTracker\Foo\Bar lives in src/Foo/Bar.php.
