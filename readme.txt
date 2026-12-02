@@ -4,7 +4,7 @@ Tags: license, premium plugins, renewals, updates, agency
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -146,6 +146,9 @@ No. The code scan reads at most 3 folders deep and 512 KB per file, runs 5 plugi
 5. Plugins > Licenses after a renewal: a notice to rehearse the jump before updating.
 
 == Changelog ==
+
+= 1.0.1 =
+* Fix: escape at output and drop core includes for WordPress.org review
 
 = 1.0.0 =
 * First release.
