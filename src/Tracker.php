@@ -293,9 +293,6 @@ class Tracker {
 	 * @return array<string, array> The rows.
 	 */
 	public function recheck(): array {
-		if ( ! function_exists( 'wp_update_plugins' ) ) {
-			require_once ABSPATH . 'wp-includes/update.php';
-		}
 		$this->inventory->flush();
 		// Like core's own "Check again": the next check asks right away instead of within 12 hours.
 		foreach ( array( 'update_plugins', 'update_themes' ) as $transient ) {

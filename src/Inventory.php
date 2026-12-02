@@ -52,12 +52,14 @@ class Inventory implements Service {
 			return $this->cache;
 		}
 
+		// get_plugins() lives in wp-admin/includes/plugin.php, which cron and REST requests do not load.
 		if ( ! function_exists( 'get_plugins' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
+		$plugins = get_plugins();
 
 		$components = array();
-		foreach ( get_plugins() as $file => $data ) {
+		foreach ( $plugins as $file => $data ) {
 			$component                      = self::plugin( (string) $file, (array) $data );
 			$components[ $component['id'] ] = $component;
 		}

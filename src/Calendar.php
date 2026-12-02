@@ -166,13 +166,11 @@ class Calendar implements Service {
 	 * Prints the calendar when the request carries the right token.
 	 */
 	public function maybe_serve(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The token in the address is the credential.
-		if ( ! isset( $_GET[ self::QUERY ] ) || ! is_string( $_GET[ self::QUERY ] ) ) {
+		// The token in the address is the credential: the feed only reads.
+		$given = Request::text( self::QUERY );
+		if ( '' === $given ) {
 			return;
 		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Same.
-		$given = sanitize_text_field( wp_unslash( $_GET[ self::QUERY ] ) );
 		$token = $this->settings()['token'];
 		if ( '' === $token || ! hash_equals( $token, $given ) ) {
 			status_header( 404 );
@@ -185,7 +183,7 @@ class Calendar implements Service {
 		header( 'Content-Disposition: inline; filename="license-renewals.ics"' );
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'Referrer-Policy: no-referrer' );
-		echo $this->render( $this->events( Forecast::today() ), gmdate( 'Ymd\THis\Z' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A text/calendar file, escaped per RFC 5545 in render().
+		Download::send( $this->render( $this->events( Forecast::today() ), gmdate( 'Ymd\THis\Z' ) ) );
 		exit;
 	}
 

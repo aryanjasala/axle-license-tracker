@@ -8,9 +8,11 @@
 namespace AryanX\Axle\LicenseTracker\Admin;
 
 use AryanX\Axle\LicenseTracker\Calendar;
+use AryanX\Axle\LicenseTracker\Download;
 use AryanX\Axle\LicenseTracker\Forecast;
 use AryanX\Axle\LicenseTracker\Hub\Hub;
 use AryanX\Axle\LicenseTracker\Messages;
+use AryanX\Axle\LicenseTracker\Request;
 use AryanX\Axle\LicenseTracker\Service;
 
 defined( 'ABSPATH' ) || exit;
@@ -60,8 +62,7 @@ class CostsScreen implements Service {
 	 * @return bool
 	 */
 	private function all_sites(): bool {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading which view to show.
-		return $this->hub->enabled() && isset( $_REQUEST['scope'] ) && 'all' === sanitize_key( wp_unslash( $_REQUEST['scope'] ) );
+		return $this->hub->enabled() && 'all' === Request::key( 'scope' );
 	}
 
 	/**
@@ -157,7 +158,7 @@ class CostsScreen implements Service {
 		echo '</tr></thead><tbody>';
 		foreach ( $forecast['months'] as $key => $month ) {
 			$label = wp_date( 'F Y', (int) strtotime( $key . '-01 12:00:00 UTC' ), new \DateTimeZone( 'UTC' ) );
-			echo '<tr data-month="' . esc_attr( $key ) . '"><th scope="row">' . esc_html( (string) $label ) . '</th><td>' . Parts::money_lines( $month['totals'] ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in money_lines().
+			echo '<tr data-month="' . esc_attr( $key ) . '"><th scope="row">' . esc_html( (string) $label ) . '</th><td>' . wp_kses( Parts::money_lines( $month['totals'] ), Parts::allowed_html() ) . '</td><td>';
 			if ( ! $month['items'] ) {
 				echo '<span class="axle-muted">' . esc_html__( 'Nothing renews', 'axle-license-tracker' ) . '</span>';
 			} else {
@@ -168,7 +169,7 @@ class CostsScreen implements Service {
 						esc_html( $item['name'] ),
 						'' !== $item['site'] ? esc_html( $item['site'] ) . ', ' : '',
 						esc_html( Display::money( (int) $item['cost'], $item['currency'] ) ),
-						Parts::date( $item['date'] ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in date().
+						wp_kses( Parts::date( $item['date'] ), Parts::allowed_html() )
 					);
 				}
 				echo '</ul>';
@@ -187,7 +188,7 @@ class CostsScreen implements Service {
 		echo '<section class="axle-card axle-license-forecast-vendors"><h2 class="axle-card__title">' . esc_html__( 'By vendor', 'axle-license-tracker' ) . '</h2>';
 		echo '<div class="axle-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Cost per vendor for the next 12 months', 'axle-license-tracker' ) . '"><table class="widefat striped"><caption class="screen-reader-text">' . esc_html__( 'Renewal cost per vendor for the next 12 months', 'axle-license-tracker' ) . '</caption><thead><tr><th scope="col">' . esc_html__( 'Vendor', 'axle-license-tracker' ) . '</th><th scope="col">' . esc_html__( 'Cost', 'axle-license-tracker' ) . '</th></tr></thead><tbody>';
 		foreach ( $forecast['vendors'] as $vendor => $totals ) {
-			echo '<tr><td>' . esc_html( (string) $vendor ) . '</td><td>' . Parts::money_lines( $totals ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in money_lines().
+			echo '<tr><td>' . esc_html( (string) $vendor ) . '</td><td>' . wp_kses( Parts::money_lines( $totals ), Parts::allowed_html() ) . '</td></tr>';
 		}
 		echo '</tbody></table></div></section>';
 	}
@@ -239,7 +240,7 @@ class CostsScreen implements Service {
 
 		if ( ! $this->calendar->enabled() ) {
 			echo '<div class="axle-empty axle-license-empty"><p>' . esc_html__( 'The calendar feed is off. Turn it on to get a private link that Google Calendar, Apple Calendar or Outlook can subscribe to. Each renewal becomes an all-day event with the product, vendor and cost. Keys and fingerprints are never in it.', 'axle-license-tracker' ) . '</p>';
-			printf( '<form method="post" action="%s" aria-labelledby="axle-license-feed-title"><input type="hidden" name="action" value="axle_license_tracker_feed"><input type="hidden" name="op" value="enable">', Parts::post_url() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
+			printf( '<form method="post" action="%s" aria-labelledby="axle-license-feed-title"><input type="hidden" name="action" value="axle_license_tracker_feed"><input type="hidden" name="op" value="enable">', esc_url( Parts::post_url() ) );
 			Parts::nonce( 'axle_license_tracker_feed' );
 			if ( $this->hub->enabled() ) {
 				printf( '<p><label for="axle-license-feed-hub-new"><input type="checkbox" id="axle-license-feed-hub-new" name="hub" value="1"> %s</label></p>', esc_html__( 'Include the renewals of the sites in the hub', 'axle-license-tracker' ) );
@@ -251,10 +252,10 @@ class CostsScreen implements Service {
 		echo '<p>' . esc_html__( 'Subscribe your calendar to this link. Anyone who has it can read your renewal dates and costs, so share it like a password.', 'axle-license-tracker' ) . '</p>';
 		printf( '<p><label for="axle-license-feed-url" class="screen-reader-text">%1$s</label><input type="text" readonly id="axle-license-feed-url" class="large-text code axle-license-feed-url" value="%2$s"> <button type="button" class="button axle-license-copy" data-axle-license-copy="axle-license-feed-url" hidden>%3$s</button></p>', esc_html__( 'Calendar feed link', 'axle-license-tracker' ), esc_attr( $this->calendar->url() ), esc_html__( 'Copy link', 'axle-license-tracker' ) );
 		/* translators: %s: how long ago, as a time element. */
-		echo '<p class="axle-license-muted">' . sprintf( esc_html__( 'Link made %s.', 'axle-license-tracker' ), AxleUi::relative_time( (int) $feed['created'] ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- relative_time() escapes.
+		echo '<p class="axle-license-muted">' . sprintf( esc_html__( 'Link made %s.', 'axle-license-tracker' ), wp_kses( AxleUi::relative_time( (int) $feed['created'] ), Parts::allowed_html() ) ) . '</p>';
 
 		if ( $this->hub->enabled() ) {
-			printf( '<form method="post" action="%s" class="axle-license-feed-hub" aria-labelledby="axle-license-feed-title"><input type="hidden" name="action" value="axle_license_tracker_feed"><input type="hidden" name="op" value="save">', Parts::post_url() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in post_url().
+			printf( '<form method="post" action="%s" class="axle-license-feed-hub" aria-labelledby="axle-license-feed-title"><input type="hidden" name="action" value="axle_license_tracker_feed"><input type="hidden" name="op" value="save">', esc_url( Parts::post_url() ) );
 			Parts::nonce( 'axle_license_tracker_feed' );
 			printf( '<p><label for="axle-license-feed-hub"><input type="checkbox" id="axle-license-feed-hub" name="hub" value="1"%s> %s</label> <button type="submit" class="button">%s</button></p></form>', checked( $feed['hub'], true, false ), esc_html__( 'Include the renewals of the sites in the hub', 'axle-license-tracker' ), esc_html__( 'Save', 'axle-license-tracker' ) );
 		}
@@ -286,11 +287,10 @@ class CostsScreen implements Service {
 	 * Feed actions: turn on, save, new link, turn off.
 	 */
 	public function handle_feed(): void {
-		Parts::verify( 'axle_license_tracker_feed' );
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked in verify().
-		$op  = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
-		$hub = ! empty( $_POST['hub'] );
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		Parts::require_capability();
+		check_admin_referer( 'axle_license_tracker_feed' );
+		$op   = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
+		$hub  = ! empty( $_POST['hub'] );
 		$args = array( 'tab' => 'costs' );
 
 		if ( 'enable' === $op ) {
@@ -317,12 +317,13 @@ class CostsScreen implements Service {
 	 * The CSV download.
 	 */
 	public function handle_export(): void {
-		Parts::verify( 'axle_license_tracker_costs_export' );
+		Parts::require_capability();
+		check_admin_referer( 'axle_license_tracker_costs_export' );
 
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="license-costs-' . sanitize_title( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) . '-' . gmdate( 'Y-m-d' ) . '.csv"' );
-		echo Forecast::csv( $this->forecast() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A file download, not HTML.
+		Download::send( Forecast::csv( $this->forecast() ) );
 		exit;
 	}
 }

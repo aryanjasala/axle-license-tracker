@@ -32,6 +32,18 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		Functions\stubTranslationFunctions();
 		Functions\stubEscapeFunctions();
 
+		Functions\when( 'plugin_dir_path' )->alias(
+			static function ( $file ) {
+				return rtrim( dirname( (string) $file ), '/\\' ) . '/';
+			}
+		);
+
+		Functions\when( 'wp_json_file_decode' )->alias(
+			static function ( $file, $options = array() ) {
+				return is_readable( (string) $file ) ? json_decode( (string) file_get_contents( (string) $file ), ! empty( $options['associative'] ) ) : null;
+			}
+		);
+
 		$this->options     = array();
 		\WP_Query::$queue = array();
 		\WP_Query::$made  = array();
