@@ -31,18 +31,31 @@ class Export {
 	}
 
 	/**
+	 * How the JSON export is encoded.
+	 */
+	public const JSON_FLAGS = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES;
+
+	/**
 	 * The export as a string.
 	 *
 	 * @param string $format csv or json.
 	 * @return string
 	 */
 	public function render( string $format ): string {
-		$report = $this->report->build( false, true );
 		if ( 'json' === $format ) {
-			return (string) wp_json_encode( $report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+			return (string) wp_json_encode( $this->data(), self::JSON_FLAGS );
 		}
 
-		return self::csv( (array) $report['components'] );
+		return self::csv( (array) $this->data()['components'] );
+	}
+
+	/**
+	 * The full report the exports are made from: emails, URLs and notes included.
+	 *
+	 * @return array
+	 */
+	public function data(): array {
+		return $this->report->build( false, true );
 	}
 
 	/**

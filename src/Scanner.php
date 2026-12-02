@@ -68,8 +68,8 @@ class Scanner implements Service {
 			return $this->signatures;
 		}
 
-		$file = dirname( PLUGIN_FILE ) . '/data/signatures.json';
-		$data = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array(); // phpcs:ignore WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown -- A local file that ships with the plugin.
+		$file = plugin_dir_path( PLUGIN_FILE ) . 'data/signatures.json';
+		$data = wp_json_file_decode( $file, array( 'associative' => true ) );
 		$list = is_array( $data ) && isset( $data['signatures'] ) ? (array) $data['signatures'] : array();
 
 		/**

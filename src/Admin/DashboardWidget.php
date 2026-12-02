@@ -84,7 +84,7 @@ class DashboardWidget implements Service {
 		if ( $problems ) {
 			echo '<h3>' . esc_html__( 'Needs a look', 'axle-license-tracker' ) . '</h3><ul>';
 			foreach ( $problems as $row ) {
-				printf( '<li><a href="%1$s">%2$s</a> %3$s %4$s</li>', esc_url( Page::url( array( 'edit' => $row['id'] ) ) ), esc_html( $row['name'] ), Display::state( $row['state'] ), Display::risk( $row['risk'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display escapes.
+				printf( '<li><a href="%1$s">%2$s</a> %3$s %4$s</li>', esc_url( Page::url( array( 'edit' => $row['id'] ) ) ), esc_html( $row['name'] ), wp_kses( Display::state( $row['state'] ), Parts::allowed_html() ), wp_kses( Display::risk( $row['risk'] ), Parts::allowed_html() ) );
 			}
 			echo '</ul>';
 		}
@@ -97,8 +97,8 @@ class DashboardWidget implements Service {
 					'<li><a href="%1$s">%2$s</a> <span class="axle-license-muted">%3$s</span>%4$s</li>',
 					esc_url( Page::url( array( 'edit' => $row['id'] ) ) ),
 					esc_html( $row['name'] ),
-					Parts::date( $row['renewal'] ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in date().
-					null !== $row['cost'] ? ' ' . Display::cost( $row['cost'], $row['currency'] ) : '' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display escapes.
+					wp_kses( Parts::date( $row['renewal'] ), Parts::allowed_html() ),
+					null !== $row['cost'] ? ' ' . wp_kses( Display::cost( $row['cost'], $row['currency'] ), Parts::allowed_html() ) : ''
 				);
 			}
 			echo '</ul>';

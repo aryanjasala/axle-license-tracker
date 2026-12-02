@@ -73,7 +73,7 @@ class PluginsScreen implements Service {
 		$file = isset( $data['plugin'] ) ? (string) $data['plugin'] : '';
 		$out  = $this->blocked_message( 'plugin:' . $file, $response );
 		if ( '' !== $out ) {
-			echo $out; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			echo wp_kses( $out, Parts::allowed_html() );
 		}
 	}
 
@@ -86,7 +86,7 @@ class PluginsScreen implements Service {
 	public function theme_update_message( $theme, $response ): void {
 		$out = $this->blocked_message( 'theme:' . $theme->get_stylesheet(), $response );
 		if ( '' !== $out ) {
-			echo $out; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			echo wp_kses( $out, Parts::allowed_html() );
 		}
 	}
 
@@ -182,7 +182,7 @@ class PluginsScreen implements Service {
 		if ( 'axle_license_tracker' !== $column ) {
 			return;
 		}
-		echo $this->pills( 'plugin:' . (string) $file ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Display escapes.
+		echo wp_kses( $this->pills( 'plugin:' . (string) $file ), Parts::allowed_html() );
 	}
 
 	/**

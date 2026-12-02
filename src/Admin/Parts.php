@@ -27,12 +27,44 @@ final class Parts {
 	}
 
 	/**
-	 * The action URL of admin-post.php.
+	 * The markup the screen helpers (Display, Parts::date(), money_lines(),
+	 * cost_text(), AxleUi::relative_time()) may print, for wp_kses() where they
+	 * are echoed.
+	 *
+	 * @return array<string, array<string, bool>>
+	 */
+	public static function allowed_html(): array {
+		return array(
+			'span'   => array(
+				'class'         => true,
+				'data-minor'    => true,
+				'data-currency' => true,
+				'data-decimals' => true,
+			),
+			'time'   => array(
+				'class'    => true,
+				'datetime' => true,
+				'title'    => true,
+			),
+			'a'      => array(
+				'href'       => true,
+				'class'      => true,
+				'target'     => true,
+				'rel'        => true,
+				'aria-label' => true,
+			),
+			'strong' => array(),
+			'br'     => array(),
+		);
+	}
+
+	/**
+	 * The action URL of admin-post.php, not escaped: escape it where it is printed.
 	 *
 	 * @return string
 	 */
 	public static function post_url(): string {
-		return esc_url( admin_url( 'admin-post.php' ) );
+		return admin_url( 'admin-post.php' );
 	}
 
 	/**
@@ -106,7 +138,7 @@ final class Parts {
 		);
 		printf( '<div class="axle-confirm axle-confirm--danger axle-license-confirm" id="%1$s" role="group" aria-labelledby="%1$s-text" tabindex="-1">', esc_attr( $id ) );
 		printf( '<p id="%1$s-text"><strong>%2$s</strong> %3$s</p>', esc_attr( $id ), esc_html( $title ), esc_html( $text ) );
-		printf( '<form method="post" action="%s" class="axle-actions"><input type="hidden" name="action" value="%s">', self::post_url(), esc_attr( $action ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- post_url() escapes.
+		printf( '<form method="post" action="%s" class="axle-actions"><input type="hidden" name="action" value="%s">', esc_url( self::post_url() ), esc_attr( $action ) );
 		self::nonce( $action );
 		foreach ( $fields as $name => $value ) {
 			printf( '<input type="hidden" name="%s" value="%s">', esc_attr( (string) $name ), esc_attr( (string) $value ) );
@@ -177,14 +209,12 @@ final class Parts {
 	}
 
 	/**
-	 * Checks the capability and the nonce of an admin-post request, or stops.
-	 *
-	 * @param string $action Nonce action.
+	 * Stops a request from a user who may not manage licenses. Each handler
+	 * calls this first, then check_admin_referer() with its own action.
 	 */
-	public static function verify( string $action ): void {
+	public static function require_capability(): void {
 		if ( ! \AryanX\Axle\LicenseTracker\Capability::can_manage() ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to change licenses.', 'axle-license-tracker' ), 403 );
 		}
-		check_admin_referer( $action );
 	}
 }
