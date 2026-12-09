@@ -4,7 +4,7 @@ Tags: license, premium plugins, renewals, updates, agency
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -165,6 +165,12 @@ No. The code scan reads at most 3 folders deep and 512 KB per file, runs 5 plugi
 6. Renewed, but the site did not notice: why, and the vendor screen that checks the license again.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: mark a license as renewed, with undo, and say when the site did not notice
+* Fix: roll hand-entered renewal dates forward, flag lapses, and give control over reminder emails
+* Fix: open the phone toolbar's Axle menus from the bar's edge
+* Fix: match WordPress core layout on every screen size
 
 = 1.0.1 =
 * Fix: escape at output and drop core includes for WordPress.org review
