@@ -14,7 +14,7 @@ See which premium plugins and themes are licensed, which lapsed, which stopped g
 
 A typical client site runs 5 to 15 paid plugins and a paid theme. Each vendor has its own license screen and sends its renewal email to whoever bought it. When a license lapses, updates stop, and WordPress mostly says nothing. Security scanners that compare versions with WordPress.org skip premium plugins too. You find out when the plugin has a public CVE.
 
-Axle License Tracker puts every premium plugin and theme in one list under **Plugins > Licenses**: the license state, how old that information is, whether updates are actually arriving, the renewal date, the cost and who owns it.
+Axle License Tracker puts every premium plugin and theme in one list under **Plugins > Licenses**: the license state, how old that information is, whether updates still arrive, the renewal date, the cost and who owns it.
 
 Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 
@@ -48,7 +48,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 * The 14, 7 and 1 day reminders say when an update can be downloaded now and will not be after the renewal date: "rehearse it, then update".
 * When a license goes from expired to valid and the site is behind, a notice on Plugins > Licenses and an email say "Renewed. Rehearse the jump from 2.6 to 2.9 first". The link opens Update Rehearsal when it is active and you can use it, and a plain update link otherwise. People who cannot update plugins get no link.
 * On Plugins and Themes, an update with no download says why: "Blocked: the Elementor Pro license expired on 3 October." People who manage licenses also see a Renew link and the owner.
-* Renewed it? **Mark as renewed** moves a renewal date you entered on by one cycle, with Undo. Two days later, if the site still sees the license as expired or the update as blocked, Plugins > Licenses and one email say so, say why (the vendor's stored status is from before the renewal, WordPress has not checked for updates since, or the key on the site is not the one you renewed) and link to the vendor screen that checks it again.
+* After you renew, **Mark as renewed** moves a renewal date you entered on by one cycle, with Undo. Two days later, if the site still sees the license as expired or the update as blocked, Plugins > Licenses and one email say so, say why (the vendor's stored status is from before the renewal, WordPress has not checked for updates since, or the key on the site is not the one you renewed) and link to the vendor screen that checks it again.
 * Nothing here asks a vendor anything. It reads the update data WordPress already has and the stored license state.
 
 **Subscribe your calendar:**
@@ -60,7 +60,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 
 * Turn on the hub under Plugins > Licenses > Settings, then add each client site with its address and an application password of a user with the License reporter role there.
 * One screen shows every license of every site: state, renewal date and cost, with filters and search, what expires in 30 days, cost per month and vendor in each currency, and which sites could not be reached and why.
-* It spots the same license key on more sites than its plan allows, or simply on 6 sites when the vendor's reader does not know the limit.
+* It spots the same license key on more sites than its plan allows, or on 6 sites when the vendor's reader does not know the limit.
 * The hub only reads. Passwords are stored encrypted, only https addresses are allowed, private and loopback addresses are refused, and removing a site deletes its password and data.
 
 **Also:**

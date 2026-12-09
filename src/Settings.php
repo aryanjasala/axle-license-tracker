@@ -19,7 +19,7 @@ final class Settings {
 	public const OPTION = 'axle_license_tracker_settings';
 
 	/**
-	 * Defaults.
+	 * The value of each setting the site has not saved.
 	 *
 	 * @return array{reminder_days: int[], recipients: string[], send_admin: bool, alerts: bool, digest: bool, hub: bool}
 	 */

@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
 final class AcfPro extends Base {
 
 	/**
-	 * Id.
+	 * The adapter's unique id.
 	 *
 	 * @return string
 	 */
@@ -28,7 +28,7 @@ final class AcfPro extends Base {
 	}
 
 	/**
-	 * Label.
+	 * The vendor name people see.
 	 *
 	 * @return string
 	 */

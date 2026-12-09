@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
 final class EnvatoMarket extends Base {
 
 	/**
-	 * Id.
+	 * The adapter's unique id.
 	 *
 	 * @return string
 	 */
@@ -29,7 +29,7 @@ final class EnvatoMarket extends Base {
 	}
 
 	/**
-	 * Label.
+	 * The vendor name people see.
 	 *
 	 * @return string
 	 */

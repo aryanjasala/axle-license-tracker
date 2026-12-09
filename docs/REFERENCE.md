@@ -1,6 +1,6 @@
 # Reference
 
-## How a component is classified
+## Classifying a component
 
 Every installed plugin and theme is a component, with an id such as `plugin:folder/file.php` or `theme:folder`. Detection goes from the cheapest signal to the most expensive:
 
@@ -169,7 +169,7 @@ Off by default. On the Costs tab, "Turn on the calendar feed" makes a private li
 | `axle_license_tracker_messages` | `( array $messages )` | Labels and notices on the screens |
 | `axle_license_tracker_unnoticed_days` | `( int $days )` | Days after "Mark as renewed" before a site that still sees the license as lapsed counts as not noticed. Default 2, 0 to 30 |
 | `axle_license_tracker_unnoticed_help` | `( array $help, array $row, string $reason )` | Why the site did not notice a renewal and what to do: `why` and `fix`. Reason is `license` or `updates` |
-| `axle_license_tracker_hub_enabled` | `( bool $enabled )` | Whether this site acts as a hub. Default the setting, off |
+| `axle_license_tracker_hub_enabled` | `( bool $enabled )` | Whether this site is a hub. Default the setting, off |
 | `axle_license_tracker_hub_allow_private` | `( bool $allow, string $url )` | Allow http and loopback or private addresses for hub sites. Default false. For local testing only |
 | `axle_license_tracker_hub_max_sites` | `( int $limit )` | Sites a hub can hold. Default 100, 1 to 500 |
 | `axle_license_tracker_hub_interval` | `( int $seconds )` | Seconds between two syncs of a site. Default one day, one hour to a week |
