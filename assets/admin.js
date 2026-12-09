@@ -75,7 +75,8 @@
 					return;
 				}
 				var span = document.createElement( 'span' );
-				span.className = String( action.key || 'custom' );
+				// Prefixed: a bare key such as "edit" or "delete" would pick up core's styling.
+				span.className = 'axle-license-action-' + String( action.key || 'custom' );
 				var link = action.element || document.createElement( 'a' );
 				if ( ! action.element ) {
 					link.setAttribute( 'href', action.url );

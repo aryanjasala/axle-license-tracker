@@ -1,4 +1,5 @@
-/* Axle License Tracker: layout that only this plugin needs. Plugins > Licenses, the Plugins column and the dashboard widget. */
+/* Axle License Tracker: layout that only this plugin needs. Plugins > Licenses, the Plugins column and the dashboard widget.
+   Directions are logical, so the file serves right-to-left sites too. */
 .axle-license-pills {
 	display: inline-flex;
 	gap: 4px;
@@ -36,12 +37,7 @@
 	white-space: nowrap;
 }
 
-/* Core shows row actions on hover; below 783 px there is no hover on a phone or a narrow window, so show them. */
 @media screen and (max-width: 782px) {
-	.axle-license-table .row-actions {
-		position: static;
-	}
-
 	.axle-license-table .column-name,
 	.axle-license-table .column-cost,
 	.axle-license-table .column-renews {
@@ -67,7 +63,7 @@
 }
 
 .axle-license-renewed-notice .axle-license-renewed-link {
-	margin-left: 8px;
+	margin-inline-start: 8px;
 	vertical-align: baseline;
 }
 
@@ -164,10 +160,6 @@
 
 .axle-license-wrap .axle-license-sites-table .axle-confirm {
 	margin: var(--axle-space) 0 0;
-}
-
-.axle-license-wrap .axle-license-steps-dismiss {
-	margin: calc(var(--axle-space) * 2) 0 0;
 }
 
 .axle-license-wrap .axle-license-feed-actions {

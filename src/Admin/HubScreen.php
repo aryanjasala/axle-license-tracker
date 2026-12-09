@@ -113,7 +113,8 @@ class HubScreen implements Service {
 			)
 		);
 		$stats       = array(
-			array( 'sites', (string) ( count( $sources ) + 1 ), __( 'sites, this one included', 'axle-license-tracker' ), '' ),
+			/* translators: Follows the number of sites, this site counted in. */
+			array( 'sites', (string) ( count( $sources ) + 1 ), _n( 'site, this one included', 'sites, this one included', count( $sources ) + 1, 'axle-license-tracker' ), '' ),
 			array( 'unreachable', (string) $unreachable, __( 'could not be reached', 'axle-license-tracker' ), $unreachable ? 'error' : '' ),
 			array( 'soon', (string) $soon, __( 'expired or renewing in 30 days', 'axle-license-tracker' ), $soon ? 'warning' : '' ),
 			array( 'shared', (string) count( $dups ), $over ? __( 'keys on several sites, some over their limit', 'axle-license-tracker' ) : __( 'keys on several sites', 'axle-license-tracker' ), $over ? 'error' : '' ),
@@ -254,7 +255,7 @@ class HubScreen implements Service {
 		}
 		echo '</select>';
 		printf( '<label for="axle-license-hub-soon"><input type="checkbox" id="axle-license-hub-soon" name="soon" value="1"%s> %s</label>', checked( $soon, true, false ), esc_html__( 'Expired or renewing in 30 days', 'axle-license-tracker' ) );
-		printf( '<span class="axle-toolbar__end"><button type="submit" class="button">%s</button></span></form>', esc_html__( 'Filter', 'axle-license-tracker' ) );
+		printf( '<button type="submit" class="button">%s</button></form>', esc_html__( 'Filter', 'axle-license-tracker' ) );
 
 		if ( ! $list ) {
 			echo '<div class="axle-empty axle-license-empty"><p>' . esc_html( $rows ? __( 'Nothing matches these filters. Clear them to see every license.', 'axle-license-tracker' ) : __( 'No licenses yet. Sites report their premium plugins and themes after the first check.', 'axle-license-tracker' ) ) . '</p></div></section>';
