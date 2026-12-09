@@ -292,11 +292,11 @@ test.describe( 'Axle License Tracker', () => {
 			await page.goto( `${ SCREEN }&tab=settings` );
 			await page.getByLabel( 'Remind before renewal' ).fill( '6' );
 			await page.getByLabel( 'Also send to' ).fill( 'billing@example.com' );
-			await expect( page.getByLabel( /^Send to the site admin/ ) ).toBeChecked();
-			await page.getByLabel( /^Send to the site admin/ ).uncheck();
+			await expect( page.getByLabel( 'Send to the site admin' ) ).toBeChecked();
+			await page.getByLabel( 'Send to the site admin' ).uncheck();
 			await page.getByRole( 'button', { name: 'Save settings' } ).click();
 			await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'Settings saved.' );
-			await expect( page.getByLabel( /^Send to the site admin/ ) ).not.toBeChecked();
+			await expect( page.getByLabel( 'Send to the site admin' ) ).not.toBeChecked();
 
 			wp( 'axle-license-tracker', 'set', ID.edd, `--renewal=${ day( 6 ) }` );
 			expect( planned().map( ( message ) => message.recipients ) ).toEqual( [ 'billing@example.com, owner@example.com' ] );
@@ -793,7 +793,7 @@ test.describe( 'Axle License Tracker', () => {
 			expect( wpEval( `echo get_post_type( ${ id } );` ) ).toBe( 'axle_license_record' );
 			expect( wpEval( `echo get_post_meta( ${ id }, "_axle_license_owner", true );` ) ).toBe( 'Old owner' );
 			expect( wpEval( `echo metadata_exists( "post", ${ id }, "_alc_owner" ) ? "old" : "none";` ) ).toBe( 'none' );
-			expect( wp( 'option', 'get', 'axle_license_tracker_db_version' ) ).toBe( '1' );
+			expect( wp( 'option', 'get', 'axle_license_tracker_db_version' ) ).toBe( '2' );
 		} finally {
 			wpEval( `wp_delete_post( ${ id }, true );` );
 		}
