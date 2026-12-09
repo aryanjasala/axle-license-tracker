@@ -246,12 +246,31 @@ class Hub implements Service {
 	}
 
 	/**
+	 * Seconds a sync started from a screen may take before the rest moves to the
+	 * background, so a proxy does not cut the request.
+	 *
+	 * @return int
+	 */
+	public static function request_seconds(): int {
+		/**
+		 * Filters how long "Sync all sites now" may run in the request before the
+		 * other sites are synced in the background.
+		 *
+		 * @param int $seconds Default 40, from 10 to 300.
+		 */
+		return max( 10, min( 300, (int) apply_filters( 'axle_license_tracker_hub_request_seconds', 40 ) ) );
+	}
+
+	/**
 	 * Syncs the sites that are due, a few per run.
 	 *
-	 * @param bool $force Sync every site, not only the due ones.
+	 * @param bool $force  Sync every site, not only the due ones.
+	 * @param int  $budget Seconds the run may take, 0 for no limit. A site is
+	 *                     started only if it can finish in time even when it
+	 *                     takes the whole timeout; the first one always runs.
 	 * @return array<string, array|\WP_Error> Result per site id.
 	 */
-	public function sync_due( bool $force = false ): array {
+	public function sync_due( bool $force = false, int $budget = 0 ): array {
 		/**
 		 * Filters how many sites one run syncs. The rest wait for the next run.
 		 *
@@ -267,15 +286,22 @@ class Hub implements Service {
 		}
 		asort( $due );
 
+		$timeout = $budget > 0 ? Remote::timeout() : 0;
 		$results = array();
-		foreach ( array_slice( array_keys( $due ), 0, $batch ) as $id ) {
+		$left    = array();
+		foreach ( array_keys( $due ) as $id ) {
+			$late = $budget > 0 && $results && time() - $now + $timeout > $budget;
+			if ( count( $results ) >= $batch || $late ) {
+				$left[] = (string) $id;
+				continue;
+			}
 			$results[ (string) $id ] = $this->sync( (string) $id );
 		}
 
-		// A forced sync of many sites finishes in the background.
-		if ( $force && count( $due ) > $batch ) {
-			foreach ( array_slice( array_keys( $due ), $batch ) as $id ) {
-				$this->sites->update( (string) $id, array( 'next' => $now ) );
+		// What did not fit finishes in the background.
+		if ( $left && ( $force || $budget > 0 ) ) {
+			foreach ( $left as $id ) {
+				$this->sites->update( $id, array( 'next' => $now ) );
 			}
 			if ( ! wp_next_scheduled( self::CRON ) ) {
 				wp_schedule_single_event( $now + 30, self::CRON );

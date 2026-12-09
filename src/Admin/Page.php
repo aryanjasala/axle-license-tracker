@@ -11,6 +11,7 @@ use AryanX\Axle\LicenseTracker\Capability;
 use AryanX\Axle\LicenseTracker\Details;
 use AryanX\Axle\LicenseTracker\Download;
 use AryanX\Axle\LicenseTracker\Export;
+use AryanX\Axle\LicenseTracker\Format;
 use AryanX\Axle\LicenseTracker\Hub\Hub;
 use AryanX\Axle\LicenseTracker\Messages;
 use AryanX\Axle\LicenseTracker\Request;
@@ -192,7 +193,7 @@ class Page implements Service {
 			$tabs[] = array(
 				'id'      => 'reminders',
 				'title'   => __( 'Reminders', 'axle-license-tracker' ),
-				'content' => '<p>' . esc_html__( 'Choose how many days before a renewal an email goes out. Each reminder is sent once. The site admin and the owner email of each license always get them.', 'axle-license-tracker' ) . '</p><p>' . esc_html__( 'You can also be emailed when a license expires or an update is blocked, and get a monthly digest.', 'axle-license-tracker' ) . '</p>',
+				'content' => '<p>' . esc_html__( 'Choose how many days before a renewal an email goes out. Each reminder is sent once. Leave the days empty to send no renewal reminders.', 'axle-license-tracker' ) . '</p><p>' . esc_html__( 'Each person gets their own email. The owner email of a license gets the emails for that license. On a client\'s site, turn off the site admin copy so the client does not get every cost.', 'axle-license-tracker' ) . '</p><p>' . esc_html__( 'You can also be emailed when a license expires or an update is blocked, and get a monthly digest.', 'axle-license-tracker' ) . '</p>',
 			);
 		} else {
 			$tabs[] = array(
@@ -405,7 +406,7 @@ class Page implements Service {
 		$all     = $this->tracker->rows();
 		$tracked = $this->tracker->tracked();
 		$totals  = Tracker::totals( $tracked );
-		$window  = max( $this->tracker->reminder_days() );
+		$window  = max( 0, $this->tracker->window() );
 
 		$this->render_steps( $tracked );
 		$this->render_tiles( $totals, $window );
@@ -509,7 +510,7 @@ class Page implements Service {
 			),
 			array(
 				__( 'Choose who gets reminders', 'axle-license-tracker' ),
-				__( 'Reminders go to the site admin by default. Add the people who pay for renewals.', 'axle-license-tracker' ),
+				__( 'Reminders go to the site admin by default. Add the people who pay for renewals, or stop the site admin copy on a client\'s site.', 'axle-license-tracker' ),
 				null !== get_option( Settings::OPTION, null ),
 				self::url( array( 'tab' => 'settings' ) ),
 				__( 'Open settings', 'axle-license-tracker' ),
@@ -876,6 +877,9 @@ class Page implements Service {
 			if ( 'cost' === $field ) {
 				return null === $row['cost'] ? '' : Details::from_minor( (int) $row['cost'], $row['currency'] );
 			}
+			if ( 'renewal' === $field ) {
+				return (string) $row['renewal_set'];
+			}
 			return is_scalar( $row[ $field ] ?? '' ) ? (string) ( $row[ $field ] ?? '' ) : '';
 		};
 
@@ -904,7 +908,10 @@ class Page implements Service {
 		$help    = array(
 			'owner'       => __( 'The agency or the client, whoever pays for it.', 'axle-license-tracker' ),
 			'owner_email' => __( 'Also gets the renewal reminders.', 'axle-license-tracker' ),
-			'renewal'     => __( 'The date the card is charged or the license runs out.', 'axle-license-tracker' ),
+			'renewal'     => $row['renewal_rolled']
+				/* translators: %s: date. */
+				? sprintf( __( 'The date the card is charged or the license runs out. It renews by itself, so the next renewal is %s.', 'axle-license-tracker' ), Format::date( $row['renewal'] ) )
+				: __( 'The date the card is charged or the license runs out. A date that passes moves on by a cycle when the license renews by itself, and counts as expired when it does not.', 'axle-license-tracker' ),
 			'cost'        => __( 'Such as 199.00.', 'axle-license-tracker' ),
 			'currency'    => __( 'Three letters, such as USD or EUR. Totals are kept per currency, never converted.', 'axle-license-tracker' ),
 		);
@@ -1071,14 +1078,21 @@ class Page implements Service {
 			'<tr><th scope="row"><label for="axle-license-reminder-days">%1$s</label></th><td><input type="text" id="axle-license-reminder-days" name="reminder_days" value="%2$s" class="regular-text" aria-describedby="axle-license-reminder-days-help"><p class="description" id="axle-license-reminder-days-help">%3$s</p></td></tr>',
 			esc_html__( 'Remind before renewal', 'axle-license-tracker' ),
 			esc_attr( implode( ', ', $settings['reminder_days'] ) ),
-			esc_html__( 'Days before a renewal date when a reminder goes out, separated by commas. Each one is sent once.', 'axle-license-tracker' )
+			esc_html__( 'Days before a renewal date when a reminder goes out, separated by commas. Each one is sent once. Leave it empty to send no renewal reminders.', 'axle-license-tracker' )
 		);
 		printf(
 			'<tr><th scope="row"><label for="axle-license-recipients">%1$s</label></th><td><input type="text" id="axle-license-recipients" name="recipients" value="%2$s" class="regular-text" aria-describedby="axle-license-recipients-help"><p class="description" id="axle-license-recipients-help">%3$s</p></td></tr>',
 			esc_html__( 'Also send to', 'axle-license-tracker' ),
 			esc_attr( implode( ', ', $settings['recipients'] ) ),
+			esc_html__( 'Email addresses separated by commas. Each person gets their own email, so nobody sees the other addresses. Each license\'s owner email also gets the emails for that license.', 'axle-license-tracker' )
+		);
+		printf(
+			'<tr><th scope="row">%1$s</th><td><fieldset><legend class="screen-reader-text">%1$s</legend><label for="axle-license-send-admin"><input type="checkbox" id="axle-license-send-admin" name="send_admin" value="1"%2$s aria-describedby="axle-license-send-admin-help"> %3$s</label><p class="description" id="axle-license-send-admin-help">%4$s</p></fieldset></td></tr>',
+			esc_html__( 'Site admin', 'axle-license-tracker' ),
+			checked( $settings['send_admin'], true, false ),
 			/* translators: %s: admin email address. */
-			esc_html( sprintf( __( 'Email addresses separated by commas. The site admin (%s) and each license\'s owner email always get them.', 'axle-license-tracker' ), (string) get_option( 'admin_email' ) ) )
+			esc_html( sprintf( __( 'Send to the site admin (%s)', 'axle-license-tracker' ), (string) get_option( 'admin_email' ) ) ),
+			esc_html__( 'Turn this off on a client\'s site when the admin email is the client\'s: the emails show what each license costs.', 'axle-license-tracker' )
 		);
 		echo '<tr><th scope="row">' . esc_html__( 'Emails', 'axle-license-tracker' ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Emails', 'axle-license-tracker' ) . '</legend>';
 		printf( '<label for="axle-license-alerts"><input type="checkbox" id="axle-license-alerts" name="alerts" value="1"%1$s> %2$s</label><br>', checked( $settings['alerts'], true, false ), esc_html__( 'Email when a license expires or a plugin stops getting updates', 'axle-license-tracker' ) );
@@ -1188,6 +1202,7 @@ class Page implements Service {
 			array(
 				'reminder_days' => isset( $_POST['reminder_days'] ) ? sanitize_text_field( wp_unslash( $_POST['reminder_days'] ) ) : '',
 				'recipients'    => isset( $_POST['recipients'] ) ? sanitize_text_field( wp_unslash( $_POST['recipients'] ) ) : '',
+				'send_admin'    => ! empty( $_POST['send_admin'] ),
 				'alerts'        => ! empty( $_POST['alerts'] ),
 				'digest'        => ! empty( $_POST['digest'] ),
 			)

@@ -10,19 +10,21 @@ namespace AryanX\Axle\LicenseTracker;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Version 1: before WordPress.org review, the per-component records were
- * `alc_license` posts with `_alc_` meta. This moves them to the
- * `axle_license_record` post type and the `_axle_license_` meta prefix, once
- * per site. Nothing else used the short prefix.
+ * One-time steps, once per site, recorded as a version number:
  *
- * The move can be repeated safely: it only touches posts of the old type and
- * their old meta keys, and the stored version is written only when no old
- * post is left.
+ * 1. Before WordPress.org review, the per-component records were
+ *    `alc_license` posts with `_alc_` meta. This moves them to the
+ *    `axle_license_record` post type and the `_axle_license_` meta prefix.
+ *    The move can be repeated safely: it only touches posts of the old type
+ *    and their old meta keys, and the version is written only when no old
+ *    post is left.
+ * 2. Network activation added the License reporter role to the main site
+ *    only. Each site of a network adds it on its first load.
  */
 final class Upgrade {
 
 	public const VERSION_OPTION = 'axle_license_tracker_db_version';
-	public const VERSION        = 1;
+	public const VERSION        = 2;
 
 	public const OLD_POST_TYPE   = 'alc_license';
 	public const OLD_META_PREFIX = '_alc_';
@@ -37,13 +39,19 @@ final class Upgrade {
 	 * Runs the moves when the stored version is behind.
 	 */
 	public static function maybe_run(): void {
-		if ( (int) get_option( self::VERSION_OPTION, 0 ) >= self::VERSION ) {
+		$version = (int) get_option( self::VERSION_OPTION, 0 );
+		if ( $version >= self::VERSION ) {
 			return;
 		}
 
-		if ( self::move_records() ) {
-			update_option( self::VERSION_OPTION, self::VERSION, true );
+		if ( $version < 1 && ! self::move_records() ) {
+			return;
 		}
+		// Version 2.
+		if ( is_multisite() ) {
+			Lifecycle::add_role();
+		}
+		update_option( self::VERSION_OPTION, self::VERSION, true );
 	}
 
 	/**

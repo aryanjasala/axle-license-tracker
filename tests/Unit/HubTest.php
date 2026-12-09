@@ -188,6 +188,31 @@ final class HubTest extends LicenseTestCase {
 		$this->assertInstanceOf( \WP_Error::class, Remote::sanitize( array( 'components' => 'x' ) ) );
 	}
 
+	public function test_a_report_with_arrays_where_text_belongs_is_cleaned_without_warnings(): void {
+		$clean = Remote::sanitize(
+			array(
+				'name'       => array( 'x' ),
+				'components' => array(
+					array(
+						'id'          => 'plugin:a/a.php',
+						'state'       => array( 'valid' ),
+						'risk'        => array(),
+						'renewal'     => array( '2027-01-01' ),
+						'cycle'       => array( 'yearly' ),
+						'currency'    => array( 'USD' ),
+						'expires'     => array(),
+						'fingerprint' => array( 'x' ),
+					),
+				),
+			)
+		);
+		$this->assertSame( '', $clean['name'] );
+		$this->assertSame(
+			array( 'unknown', '', '', '', '', '', '' ),
+			array( $clean['components'][0]['state'], $clean['components'][0]['risk'], $clean['components'][0]['renewal'], $clean['components'][0]['cycle'], $clean['components'][0]['currency'], $clean['components'][0]['expires'], $clean['components'][0]['fingerprint'] )
+		);
+	}
+
 	public function test_a_report_is_cut_to_the_component_limit(): void {
 		Filters\expectApplied( 'axle_license_tracker_hub_max_components' )->andReturn( 10 );
 		$components = array();
@@ -286,6 +311,25 @@ final class HubTest extends LicenseTestCase {
 		Functions\when( 'wp_next_scheduled' )->justReturn( false );
 		Functions\expect( 'wp_schedule_single_event' )->once();
 		$this->assertCount( 1, $hub->sync_due( true ), 'A forced run does one batch and leaves the rest to cron.' );
+	}
+
+	public function test_syncing_from_a_screen_stops_before_a_proxy_would_cut_the_request(): void {
+		$sites = new Sites();
+		foreach ( array( 'a', 'b', 'c' ) as $letter ) {
+			$sites->add( 'https://' . $letter . '.example.com', 'user', 'pw' );
+		}
+		$hub = $this->hub( array( 'components' => array() ), $sites );
+		Functions\when( 'wp_next_scheduled' )->justReturn( false );
+		Functions\expect( 'wp_schedule_single_event' )->once();
+
+		// Fast sites with the default 15 second timeout: all of them fit in 40 seconds.
+		$this->assertCount( 3, $hub->sync_due( true, Hub::request_seconds() ) );
+
+		// A fetch may take the whole timeout. With a 60 second timeout, only the first
+		// site is started; the others finish in the background.
+		Filters\expectApplied( 'axle_license_tracker_hub_timeout' )->andReturn( 60 );
+		$this->assertCount( 1, $hub->sync_due( true, Hub::request_seconds() ) );
+		$this->assertCount( 2, $hub->sync_due(), 'The rest are due for the next run.' );
 	}
 
 	public function test_the_hub_is_off_by_default_and_a_filter_can_turn_it_on(): void {

@@ -238,6 +238,25 @@ class Details {
 		}
 
 		$id = (string) $component['id'];
+
+		// A new currency without a new cost keeps the amount as it was entered: 199.00 USD becomes 199 JPY.
+		if ( ! empty( $result['clean']['currency'] ) && ! array_key_exists( 'cost', $result['clean'] ) ) {
+			$cost     = $this->licenses->meta( $id, '_axle_license_cost', null );
+			$currency = (string) $this->licenses->meta( $id, '_axle_license_currency', '' );
+			if ( is_numeric( $cost ) && '' !== $currency && $currency !== $result['clean']['currency'] ) {
+				$amount = self::from_minor( (int) $cost, $currency );
+				$amount = false !== strpos( $amount, '.' ) ? rtrim( rtrim( $amount, '0' ), '.' ) : $amount;
+				$minor  = self::to_minor( $amount, $result['clean']['currency'] );
+				if ( null === $minor ) {
+					return array(
+						/* translators: 1: amount, 2: currency code. */
+						'cost' => sprintf( __( 'The cost %1$s does not fit %2$s. Enter the cost in the new currency too.', 'axle-license-tracker' ), $amount, $result['clean']['currency'] ),
+					);
+				}
+				$result['clean']['cost'] = $minor;
+			}
+		}
+
 		foreach ( $result['clean'] as $field => $value ) {
 			$this->licenses->set_meta( $id, '_axle_license_' . $field, '' === $value ? null : $value );
 		}
@@ -259,12 +278,24 @@ class Details {
 	/**
 	 * A decimal amount as an integer in minor units, without floats.
 	 *
-	 * @param string $amount   Such as 199, 199.5 or 1,299.00.
+	 * A comma followed by one or two digits at the end is a decimal mark, as
+	 * many locales write it (199,00 and 1.299,00). Any other comma groups
+	 * thousands (1,299.00).
+	 *
+	 * @param string $amount   Such as 199, 199.5, 1,299.00, 199,00 or 1.299,00.
 	 * @param string $currency Currency code.
 	 * @return int|null Null when it is not a valid amount.
 	 */
 	public static function to_minor( string $amount, string $currency ): ?int {
-		$amount   = str_replace( array( ',', ' ' ), '', trim( $amount ) );
+		$amount = str_replace( array( ' ', "\u{00A0}", "\u{202F}" ), '', trim( $amount ) );
+		if ( preg_match( '/^\d+,\d{1,2}$/', $amount ) || preg_match( '/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/', $amount ) ) {
+			$amount = str_replace( array( '.', ',' ), array( '', '.' ), $amount );
+		} elseif ( false !== strpos( $amount, ',' ) ) {
+			if ( ! preg_match( '/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/', $amount ) ) {
+				return null;
+			}
+			$amount = str_replace( ',', '', $amount );
+		}
 		$decimals = self::decimals( $currency );
 		if ( ! preg_match( '/^(\d{1,9})(?:\.(\d{1,' . max( 1, $decimals ) . '}))?$/', $amount, $match ) ) {
 			return null;

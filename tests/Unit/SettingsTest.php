@@ -22,6 +22,7 @@ final class SettingsTest extends LicenseTestCase {
 			array(
 				'reminder_days' => array( 30, 14, 7, 1 ),
 				'recipients'    => array(),
+				'send_admin'    => true,
 				'alerts'        => true,
 				'digest'        => false,
 				'hub'           => false,
@@ -46,6 +47,21 @@ final class SettingsTest extends LicenseTestCase {
 		$this->assertTrue( $clean['digest'] );
 		$this->assertSame( Settings::defaults(), Settings::sanitize( 'garbage' ) );
 		$this->assertSame( array( 30, 14, 7, 1 ), Settings::sanitize( array( 'reminder_days' => 'none' ) )['reminder_days'] );
+	}
+
+	public function test_clearing_the_reminder_days_turns_reminders_off(): void {
+		$settings = new Settings();
+		$settings->update( array( 'reminder_days' => '' ) );
+		$this->assertSame( array(), $settings->get( 'reminder_days' ) );
+		$this->assertSame( array(), $this->options[ Settings::OPTION ]['reminder_days'] );
+
+		// Other changes keep them off; a value turns them on again.
+		$settings->update( array( 'digest' => true ) );
+		$this->assertSame( array(), $settings->get( 'reminder_days' ) );
+		$settings->update( array( 'reminder_days' => '14' ) );
+		$this->assertSame( array( 14 ), $settings->get( 'reminder_days' ) );
+		// Nothing saved yet still means the defaults.
+		$this->assertSame( array( 30, 14, 7, 1 ), Settings::sanitize( array() )['reminder_days'] );
 	}
 
 	public function test_update_merges_and_saves(): void {

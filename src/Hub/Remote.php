@@ -60,15 +60,8 @@ class Remote {
 		$endpoint = add_query_arg( 'rest_route', '/axle-license-tracker/v1/report', $url );
 		$cap      = self::size_cap();
 
-		/**
-		 * Filters how many seconds the hub waits for a remote site.
-		 *
-		 * @param int $seconds Default 15, from 3 to 60.
-		 */
-		$timeout = max( 3, min( 60, (int) apply_filters( 'axle_license_tracker_hub_timeout', 15 ) ) );
-
 		$args = array(
-			'timeout'             => $timeout,
+			'timeout'             => self::timeout(),
 			'redirection'         => 0,
 			'limit_response_size' => $cap + 1,
 			'user-agent'          => 'AxleLicenseTracker/' . VERSION . '; hub',
@@ -151,6 +144,20 @@ class Remote {
 	}
 
 	/**
+	 * How long the hub waits for one site.
+	 *
+	 * @return int Seconds.
+	 */
+	public static function timeout(): int {
+		/**
+		 * Filters how many seconds the hub waits for a remote site.
+		 *
+		 * @param int $seconds Default 15, from 3 to 60.
+		 */
+		return max( 3, min( 60, (int) apply_filters( 'axle_license_tracker_hub_timeout', 15 ) ) );
+	}
+
+	/**
 	 * Largest answer the hub reads.
 	 *
 	 * @return int Bytes.
@@ -212,20 +219,25 @@ class Remote {
 			return null;
 		}
 
-		$state    = (string) ( $in['state'] ?? '' );
-		$risk     = (string) ( $in['risk'] ?? '' );
-		$renewal  = (string) ( $in['renewal'] ?? '' );
-		$cycle    = (string) ( $in['cycle'] ?? '' );
-		$currency = strtoupper( (string) ( $in['currency'] ?? '' ) );
+		// Another site's answer: anything that is not plain text where text belongs reads as empty.
+		$scalar = static function ( string $key ) use ( $in ): string {
+			return isset( $in[ $key ] ) && is_scalar( $in[ $key ] ) ? (string) $in[ $key ] : '';
+		};
+
+		$state    = $scalar( 'state' );
+		$risk     = $scalar( 'risk' );
+		$renewal  = $scalar( 'renewal' );
+		$cycle    = $scalar( 'cycle' );
+		$currency = strtoupper( $scalar( 'currency' ) );
 		$cost     = $in['cost'] ?? null;
-		$expires  = (string) ( $in['expires'] ?? '' );
+		$expires  = $scalar( 'expires' );
 
 		return array(
 			'id'          => $id,
 			'kind'        => 'theme' === ( $in['kind'] ?? '' ) ? 'theme' : 'plugin',
 			'name'        => self::text( $in['name'] ?? $id, 150 ),
 			'version'     => self::text( $in['version'] ?? '', 40 ),
-			'type'        => in_array( $in['type'] ?? '', array( 'premium', 'bundled', 'directory', 'custom', 'unknown' ), true ) ? (string) $in['type'] : 'unknown',
+			'type'        => in_array( $scalar( 'type' ), array( 'premium', 'bundled', 'directory', 'custom', 'unknown' ), true ) ? $scalar( 'type' ) : 'unknown',
 			'vendor'      => self::text( $in['vendor'] ?? '', 100 ),
 			'state'       => in_array( $state, Tracker::STATES, true ) ? $state : 'unknown',
 			'risk'        => in_array( $risk, self::RISKS, true ) ? $risk : '',
@@ -234,10 +246,10 @@ class Remote {
 			'cycle'       => in_array( $cycle, Details::CYCLES, true ) ? $cycle : '',
 			'cost'        => is_int( $cost ) && $cost >= 0 && $cost < 1000000000 ? $cost : null,
 			'currency'    => preg_match( '/^[A-Z]{3}$/', $currency ) ? $currency : '',
-			'auto_renew'  => in_array( $in['auto_renew'] ?? '', array( 'yes', 'no' ), true ) ? (string) $in['auto_renew'] : '',
-			'seats'       => max( 0, min( 1000000, (int) ( $in['seats'] ?? 0 ) ) ),
-			'seats_used'  => max( 0, min( 1000000, (int) ( $in['seats_used'] ?? 0 ) ) ),
-			'fingerprint' => preg_match( '/^[A-Za-z0-9._-]{1,40}$/', (string) ( $in['fingerprint'] ?? '' ) ) ? (string) $in['fingerprint'] : '',
+			'auto_renew'  => in_array( $scalar( 'auto_renew' ), array( 'yes', 'no' ), true ) ? $scalar( 'auto_renew' ) : '',
+			'seats'       => max( 0, min( 1000000, (int) $scalar( 'seats' ) ) ),
+			'seats_used'  => max( 0, min( 1000000, (int) $scalar( 'seats_used' ) ) ),
+			'fingerprint' => preg_match( '/^[A-Za-z0-9._-]{1,40}$/', $scalar( 'fingerprint' ) ) ? $scalar( 'fingerprint' ) : '',
 		);
 	}
 

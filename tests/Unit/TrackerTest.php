@@ -228,8 +228,9 @@ final class TrackerTest extends LicenseTestCase {
 		$reminders->run( false );
 		$this->assertSame(
 			array(
-				array( array( 'admin@example.com', 'owner@example.com' ), 'RENEWAL 7: [Example] Test good/good.php renews in 7 days' ),
-				array( array( 'admin@example.com' ), 'ALERT expired: [Example] Test lapsed/lapsed.php: Expired' ),
+				array( 'admin@example.com', 'RENEWAL 7: [Example] Test good/good.php renews in 7 days' ),
+				array( 'owner@example.com', 'RENEWAL 7: [Example] Test good/good.php renews in 7 days' ),
+				array( 'admin@example.com', 'ALERT expired: [Example] Test lapsed/lapsed.php: Expired' ),
 			),
 			$sent
 		);
@@ -237,7 +238,7 @@ final class TrackerTest extends LicenseTestCase {
 
 		// The second run sends nothing.
 		$this->assertSame( array(), $reminders->run( false ) );
-		$this->assertCount( 2, $sent );
+		$this->assertCount( 3, $sent );
 	}
 
 	public function test_digest_once_a_month_when_enabled(): void {
@@ -340,5 +341,135 @@ final class TrackerTest extends LicenseTestCase {
 
 		unset( $this->components['plugin:lapsed/lapsed.php'] );
 		$this->assertSame( 'good', ( new SiteHealth( $this->tracker(), $hub ) )->run()['status'] );
+	}
+	/**
+	 * Offers the good plugin an update with no package (blocked), or takes the offer away.
+	 *
+	 * @param bool $blocked Whether it is blocked.
+	 */
+	private function block_good( bool $blocked ): void {
+		$transient           = $this->site_transients['update_plugins'];
+		$transient->response = $blocked ? array(
+			'good/good.php' => (object) array(
+				'id'          => 'vendor.example/good',
+				'new_version' => '2.0.0',
+				'package'     => '',
+				'url'         => 'https://vendor.example/',
+			),
+		) : array();
+	}
+
+	public function test_a_second_problem_on_the_same_license_sends_a_second_alert(): void {
+		$this->options['admin_email'] = 'admin@example.com';
+		$sent                         = array();
+		Functions\when( 'wp_mail' )->alias(
+			static function ( $to, $subject ) use ( &$sent ) {
+				$sent[] = $subject;
+				return true;
+			}
+		);
+		$tracker   = $this->tracker();
+		$reminders = new Reminders( $tracker, $this->licenses, $this->settings, $this->store );
+		$daily     = function () use ( $tracker, $reminders, &$sent ): array {
+			$sent = array();
+			$tracker->flush();
+			$tracker->sync();
+			$reminders->run( false );
+			return array_values(
+				array_filter(
+					$sent,
+					static function ( string $subject ): bool {
+						return false !== strpos( $subject, 'good/good.php' );
+					}
+				)
+			);
+		};
+
+		$this->block_good( true );
+		$this->assertSame( array( '[Example] Test good/good.php: Update blocked' ), $daily() );
+		$this->assertSame( array(), $daily(), 'Once per incident.' );
+
+		$this->block_good( false );
+		$this->assertSame( array(), $daily() );
+
+		// Months later it is blocked again: a new incident, a new alert.
+		$this->block_good( true );
+		$this->assertSame( array( '[Example] Test good/good.php: Update blocked' ), $daily() );
+
+		// A vulnerability flag on a license that is still at risk: the new flag is news.
+		$this->block_good( false );
+		$flags = array( 'CVE-2026-0001: stored XSS' );
+		Filters\expectApplied( 'axle_license_tracker_vulnerability_flags' )->andReturnUsing(
+			static function ( $list, $component ) use ( &$flags ) {
+				return 'good' === $component['slug'] ? $flags : $list;
+			}
+		);
+		$this->assertSame( array( '[Example] Test good/good.php: At risk' ), $daily() );
+		$this->assertSame( array(), $daily() );
+		$flags[] = 'CVE-2026-0002: SQL injection';
+		$this->assertSame( array( '[Example] Test good/good.php: New vulnerability flag' ), $daily() );
+		$this->assertSame( array(), $daily() );
+	}
+
+	public function test_a_state_change_does_not_repeat_an_alert_for_a_problem_that_is_still_there(): void {
+		$this->options['admin_email'] = 'admin@example.com';
+		$sent                         = 0;
+		Functions\when( 'wp_mail' )->alias(
+			static function () use ( &$sent ) {
+				++$sent;
+				return true;
+			}
+		);
+		unset( $this->components['plugin:lapsed/lapsed.php'] );
+		$tracker   = $this->tracker();
+		$reminders = new Reminders( $tracker, $this->licenses, $this->settings, $this->store );
+		$this->settings->update( array( 'reminder_days' => array( 1 ) ) );
+		$this->block_good( true );
+		$tracker->sync();
+		$reminders->run( false );
+		$this->assertSame( 1, $sent );
+
+		// Valid to expiring (a date in the window) while the update is still blocked.
+		( new Details( $this->licenses ) )->save( (array) $tracker->row( 'plugin:good/good.php' ), array( 'renewal' => gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) ), 1 );
+		$this->settings->update( array( 'reminder_days' => array( 30 ) ) );
+		$tracker->flush();
+		$tracker->sync();
+		$this->assertSame( 'expiring', $tracker->row( 'plugin:good/good.php' )['state'] );
+		$sent = 0;
+		$reminders->run( false );
+		$this->assertSame( 1, $sent, 'Only the 30-day reminder, not the blocked alert again.' );
+	}
+
+	public function test_each_person_gets_their_own_email_and_the_site_admin_can_be_left_out(): void {
+		$tracker = $this->tracker();
+		( new Details( $this->licenses ) )->save( (array) $tracker->row( 'plugin:good/good.php' ), array( 'renewal' => gmdate( 'Y-m-d', time() + 7 * DAY_IN_SECONDS ), 'owner_email' => 'owner@example.com', 'cost' => '10', 'currency' => 'USD' ), 1 );
+		$this->options['admin_email'] = 'admin@example.com';
+		$this->settings->update( array( 'recipients' => 'billing@example.com', 'alerts' => false ) );
+		$tracker->flush();
+
+		$sent = array();
+		Functions\when( 'wp_mail' )->alias(
+			static function ( $to, $subject ) use ( &$sent ) {
+				$sent[] = array( $to, $subject );
+				return true;
+			}
+		);
+		$reminders = new Reminders( $tracker, $this->licenses, $this->settings, $this->store );
+		$this->assertTrue( $this->settings->get( 'send_admin' ), 'On by default, as before.' );
+		$reminders->run( false );
+		$this->assertSame(
+			array( 'admin@example.com', 'billing@example.com', 'owner@example.com' ),
+			array_column( $sent, 0 ),
+			'One email per person: nobody sees the other addresses.'
+		);
+
+		// A client site: the agency stops the admin copy. The owner still gets their own license.
+		$this->settings->update( array( 'send_admin' => false ) );
+		$this->assertSame( array( 'billing@example.com', 'owner@example.com' ), $reminders->recipients( $tracker->row( 'plugin:good/good.php' ), 'renewal' ) );
+		$this->assertSame( array( 'billing@example.com' ), $reminders->recipients( null, 'digest' ) );
+	}
+
+	public function test_the_csv_guard_covers_a_leading_tab_and_carriage_return(): void {
+		$this->assertSame( "\"'\t=1+1\",\"'\r=1+1\",\"'@x\",\"-5\"", Export::line( array( "\t=1+1", "\r=1+1", '@x', '-5' ) ) );
 	}
 }

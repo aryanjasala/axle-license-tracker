@@ -128,20 +128,65 @@ class Tracker {
 	}
 
 	/**
-	 * The reminder window: the largest reminder day. A license that renews
-	 * within it counts as expiring.
+	 * The days before a renewal date when reminders go out. Empty when
+	 * reminders are turned off.
 	 *
+	 * @param string|null $cycle Billing cycle of one license, or null for the setting as it is.
 	 * @return int[] Reminder days, largest first.
 	 */
-	public function reminder_days(): array {
+	public function reminder_days( ?string $cycle = null ): array {
 		/**
 		 * Filters the days before a renewal date when reminders go out.
 		 *
-		 * @param int[] $days Default the saved setting, 30, 14, 7 and 1.
+		 * @param int[] $days Default the saved setting, 30, 14, 7 and 1. Empty sends no renewal reminders.
 		 */
 		$days = Settings::days( (array) apply_filters( 'axle_license_tracker_reminder_days', $this->settings->get( 'reminder_days' ) ) );
 
-		return $days ? $days : Settings::defaults()['reminder_days'];
+		return null === $cycle ? $days : self::for_cycle( $days, $cycle );
+	}
+
+	/**
+	 * The window before a renewal in which a license counts as expiring: the
+	 * largest reminder day for its cycle. With reminders off, the default days
+	 * still decide what counts as expiring.
+	 *
+	 * @param string $cycle Billing cycle.
+	 * @return int Days; -1 when no reminder day applies to the cycle.
+	 */
+	public function window( string $cycle = '' ): int {
+		$days = $this->reminder_days();
+		$days = self::for_cycle( $days ? $days : Settings::defaults()['reminder_days'], $cycle );
+
+		return $days ? max( $days ) : -1;
+	}
+
+	/**
+	 * The reminder days that suit a billing cycle.
+	 *
+	 * @param int[]  $days  Reminder days.
+	 * @param string $cycle Billing cycle.
+	 * @return int[]
+	 */
+	private static function for_cycle( array $days, string $cycle ): array {
+		if ( 'monthly' === $cycle ) {
+			// A reminder a month or more ahead would arrive right after the last charge.
+			$days = array_values(
+				array_filter(
+					$days,
+					static function ( int $day ): bool {
+						return $day < 28;
+					}
+				)
+			);
+		}
+
+		/**
+		 * Filters the reminder days used for licenses with one billing cycle.
+		 *
+		 * @param int[]  $days  Default every reminder day, but only those under 28 for a monthly license.
+		 * @param string $cycle yearly, monthly, lifetime, one-off or '' when not set.
+		 */
+		return Settings::days( (array) apply_filters( 'axle_license_tracker_cycle_reminder_days', $days, $cycle ) );
 	}
 
 	/**
@@ -159,8 +204,11 @@ class Tracker {
 		$versions   = $this->store->track_versions( $components, $now );
 		$bundled    = $this->bundles->plugins();
 		$bundler    = $this->bundles->theme_name();
-		$window     = max( $this->reminder_days() );
-		$today      = current_time( 'Y-m-d' );
+		$window     = array();
+		foreach ( array_merge( array( '' ), Details::CYCLES ) as $cycle ) {
+			$window[ $cycle ] = $this->window( $cycle );
+		}
+		$today = current_time( 'Y-m-d' );
 
 		$rows = array();
 		foreach ( $components as $id => $component ) {
@@ -235,7 +283,6 @@ class Tracker {
 			if ( $old_state !== $row['state'] ) {
 				$this->licenses->set_meta( $id, '_axle_license_state', $row['state'] );
 				$this->licenses->set_meta( $id, '_axle_license_state_since', $now );
-				$this->licenses->set_meta( $id, '_axle_license_alerts_sent', null );
 
 				/**
 				 * Fires when a component's license state changes. Old is '' the first time it is seen.
@@ -409,12 +456,12 @@ class Tracker {
 	 * @param array                 $version   Tracked version.
 	 * @param array<string, string> $bundled   Bundled plugins.
 	 * @param string                $bundler   Theme that bundles them.
-	 * @param int                   $window    Days before a renewal that count as expiring.
+	 * @param array<string, int>    $window    Days before a renewal that count as expiring, per billing cycle.
 	 * @param string                $today     Today, Y-m-d in the site's time zone.
 	 * @param int                   $now       Current time.
 	 * @return array
 	 */
-	private function build( array $component, array $version, array $bundled, string $bundler, int $window, string $today, int $now ): array {
+	private function build( array $component, array $version, array $bundled, string $bundler, array $window, string $today, int $now ): array {
 		$id        = (string) $component['id'];
 		$detection = $this->classifier->classify( $component, $bundled, $bundler );
 		$adapter   = '' !== $detection['adapter'] ? $this->registry->get( $detection['adapter'] ) : null;
@@ -467,13 +514,38 @@ class Tracker {
 		$auto_renew = $pick( 'auto_renew', $details['auto_renew'] ?? null, $license['auto_renew'] );
 		$seats      = $pick( 'seats', $details['seats'] ?? null, $license['seats'] );
 		$cycle      = (string) ( $details['cycle'] ?? ( 'lifetime' === $license['expires'] ? 'lifetime' : '' ) );
+		$note       = $license['note'];
+
+		// A renewal date that has passed: the next one for a license that renews
+		// by itself, a lapse for one entered by hand that nothing else can read.
+		$renewal_set = (string) $renewal;
+		$rolled      = false;
+		$lapsed      = false;
+		$passed      = false;
+		if ( '' !== $renewal_set && $renewal_set < $today && 'lifetime' !== $cycle && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $renewal_set ) ) {
+			$by_hand = 'manual' === ( $sources['renewal'] ?? '' );
+			if ( in_array( $cycle, array( 'yearly', 'monthly', '' ), true ) && 'yes' === $auto_renew && ! in_array( $state, array( 'expired', 'invalid' ), true ) ) {
+				$renewal = Forecast::next_on_or_after( $renewal_set, $cycle, $today );
+				$rolled  = true;
+			} elseif ( $by_hand && 'unknown' === $state ) {
+				$state  = 'expired';
+				$lapsed = true;
+				$note   = __( 'The renewal date entered by hand has passed, and the license does not renew by itself.', 'axle-license-tracker' );
+			} elseif ( $by_hand && 'valid' === $state ) {
+				// The vendor's own status wins over a date entered by hand.
+				$passed = true;
+				if ( '' === $note ) {
+					$note = __( 'The renewal date entered by hand has passed, but the vendor still says the license is valid. Move the date on.', 'axle-license-tracker' );
+				}
+			}
+		}
 
 		// Expiring: a valid or unknown license that renews within the reminder window.
 		$days_left = null;
 		if ( '' !== $renewal ) {
 			$days_left = (int) floor( ( strtotime( $renewal . ' 00:00:00 UTC' ) - strtotime( $today . ' 00:00:00 UTC' ) ) / DAY_IN_SECONDS );
 		}
-		if ( in_array( $state, array( 'valid', 'unknown' ), true ) && null !== $days_left && $days_left >= 0 && $days_left <= $window && 'lifetime' !== $cycle ) {
+		if ( in_array( $state, array( 'valid', 'unknown' ), true ) && null !== $days_left && $days_left >= 0 && $days_left <= ( $window[ $cycle ] ?? -1 ) && 'lifetime' !== $cycle ) {
 			$state = 'expiring';
 		}
 
@@ -501,7 +573,7 @@ class Tracker {
 			'adapter'         => $detection['adapter'],
 			'bundled_by'      => $detection['bundled_by'],
 			'state'           => $state,
-			'state_note'      => $license['note'],
+			'state_note'      => $note,
 			'as_of'           => $license['checked'] ? $license['checked'] : ( $since ? $since : $now ),
 			'as_of_source'    => $license['checked'] ? 'vendor' : 'first-read',
 			'stale'           => $license['stale'],
@@ -509,7 +581,12 @@ class Tracker {
 			'latest'          => $license['latest'],
 			'risk'            => $risk['risk'],
 			'risk_signals'    => $risk['signals'],
+			'risk_flags'      => $risk['flags'],
 			'renewal'         => (string) $renewal,
+			'renewal_set'     => $renewal_set,
+			'renewal_rolled'  => $rolled,
+			'renewal_passed'  => $passed,
+			'lapsed'          => $lapsed,
 			'days_left'       => $days_left,
 			'cycle'           => $cycle,
 			'cost'            => isset( $details['cost'] ) ? (int) $details['cost'] : null,

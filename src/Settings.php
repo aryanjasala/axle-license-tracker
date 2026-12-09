@@ -10,7 +10,8 @@ namespace AryanX\Axle\LicenseTracker;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The axle_license_tracker_settings option: reminder days, extra recipients,
+ * The axle_license_tracker_settings option: reminder days (empty turns renewal
+ * reminders off), extra recipients, whether the site admin gets the emails,
  * alerts, the monthly digest and whether this site is a hub.
  */
 final class Settings {
@@ -20,12 +21,13 @@ final class Settings {
 	/**
 	 * Defaults.
 	 *
-	 * @return array{reminder_days: int[], recipients: string[], alerts: bool, digest: bool, hub: bool}
+	 * @return array{reminder_days: int[], recipients: string[], send_admin: bool, alerts: bool, digest: bool, hub: bool}
 	 */
 	public static function defaults(): array {
 		return array(
 			'reminder_days' => array( 30, 14, 7, 1 ),
 			'recipients'    => array(),
+			'send_admin'    => true,
 			'alerts'        => true,
 			'digest'        => false,
 			'hub'           => false,
@@ -35,7 +37,7 @@ final class Settings {
 	/**
 	 * All settings, with defaults for anything missing.
 	 *
-	 * @return array{reminder_days: int[], recipients: string[], alerts: bool, digest: bool, hub: bool}
+	 * @return array{reminder_days: int[], recipients: string[], send_admin: bool, alerts: bool, digest: bool, hub: bool}
 	 */
 	public function all(): array {
 		return self::sanitize( get_option( self::OPTION, array() ) );
@@ -70,7 +72,7 @@ final class Settings {
 	 * Cleans settings from a form, an option or a command.
 	 *
 	 * @param mixed $raw Raw settings.
-	 * @return array{reminder_days: int[], recipients: string[], alerts: bool, digest: bool, hub: bool}
+	 * @return array{reminder_days: int[], recipients: string[], send_admin: bool, alerts: bool, digest: bool, hub: bool}
 	 */
 	public static function sanitize( $raw ): array {
 		$defaults = self::defaults();
@@ -80,8 +82,10 @@ final class Settings {
 
 		$days = $raw['reminder_days'] ?? $defaults['reminder_days'];
 		if ( is_string( $days ) ) {
-			$days = preg_split( '/[\s,]+/', $days );
+			$days = '' === trim( $days ) ? array() : preg_split( '/[\s,]+/', trim( $days ) );
 		}
+		// An empty list turns renewal reminders off; text with no usable day keeps the defaults.
+		$off  = array() === $days;
 		$days = self::days( (array) $days );
 
 		$recipients = $raw['recipients'] ?? array();
@@ -91,8 +95,9 @@ final class Settings {
 		$recipients = array_values( array_unique( array_filter( array_map( 'sanitize_email', array_map( 'strval', (array) $recipients ) ), 'is_email' ) ) );
 
 		return array(
-			'reminder_days' => $days ? $days : $defaults['reminder_days'],
+			'reminder_days' => $days || $off ? $days : $defaults['reminder_days'],
 			'recipients'    => array_slice( $recipients, 0, 20 ),
+			'send_admin'    => isset( $raw['send_admin'] ) ? (bool) $raw['send_admin'] : $defaults['send_admin'],
 			'alerts'        => isset( $raw['alerts'] ) ? (bool) $raw['alerts'] : $defaults['alerts'],
 			'digest'        => isset( $raw['digest'] ) ? (bool) $raw['digest'] : $defaults['digest'],
 			'hub'           => isset( $raw['hub'] ) ? (bool) $raw['hub'] : $defaults['hub'],

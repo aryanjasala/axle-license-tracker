@@ -40,7 +40,8 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 * Add what detection cannot know: renewal date, cost and currency, billing cycle, owner, seats, where the key is managed, invoice link, notes. What you enter wins over what was detected, and the list shows which is which.
 * Yearly cost per currency, never converted.
 * A **Costs** tab adds up what the next 12 months of renewals will cost, per month, vendor and currency, lists what it could not add up (no cost, no date, one-off), and downloads as CSV.
-* Reminder emails 30, 14, 7 and 1 days before a renewal date, each sent once, in your site's date format, to the site admin and the license's owner. An email when a license expires or updates get blocked. A monthly digest if you want one.
+* Reminder emails 30, 14, 7 and 1 days before a renewal date, each sent once, in your site's date format, to the site admin, the people you add and the license's owner. Each person gets their own email. On a client's site, stop the site admin copy so the client does not see every cost. An email when a license expires or updates get blocked. A monthly digest if you want one.
+* A renewal date you enter moves on by a cycle once it passes when the license renews by itself, so the reminders come back every year (or month). When it does not renew by itself, the license counts as expired and you get an email.
 
 **Updates around a renewal:**
 
@@ -105,6 +106,18 @@ No. It only reads what each vendor already stored on the site. Activating can us
 
 There is no shared license API in WordPress. When no built-in reader knows the vendor, the plugin still finds out whether updates arrive, and you can add the renewal date by hand. Vendors can ship their own reader through the `axle_license_tracker_adapters` filter.
 
+= How do I stop the reminder emails, or keep them away from the client? =
+
+Under Plugins > Licenses > Settings, clear "Remind before renewal" to send no renewal reminders, and untick "Email when a license expires" to stop the alerts. To keep them away from a client whose address is the site admin email, untick "Send to the site admin" and add your own addresses. Each person gets their own email, so nobody sees the other addresses.
+
+= What happens when a renewal date I entered passes? =
+
+When the license renews by itself (auto-renew set to Yes), the date moves on by a year, or a month for a monthly license, and the reminders start again for the next date. When it does not, the license shows as Expired, counts in the totals and in Site Health, and you get one email. When the vendor's own reader still says the license is valid, the vendor wins and the screen asks you to move the date on.
+
+= Why does a bundled plugin need a visit to wp-admin? =
+
+Themes list their bundled plugins through TGM Plugin Activation only on wp-admin pages. The plugin keeps the list it reads there, with the theme and its version, so the daily check, WP-CLI and the hub see the same thing. After a theme update, open any wp-admin page once.
+
 = What does "first read 3 days ago" mean? =
 
 The vendor did not store when it last checked the license, so the age is counted from when this plugin first saw that state.
@@ -123,7 +136,7 @@ The feed is off until you turn it on. Its address holds a long random token, so 
 
 = Does it work on multisite? =
 
-Yes, per site. Plugins are network-wide on multisite, so every site lists the same plugins, and each site has its own hub and calendar feed. A Network Admin screen is planned.
+Yes, per site. Plugins are network-wide on multisite, so every site lists the same plugins, and each site has its own hub and calendar feed. When the plugin is network-activated, each site gets the License reporter role on its first load, and new sites get it when they are created. A Network Admin screen is planned.
 
 = Why does it say an update "will not be" available after the renewal date? =
 

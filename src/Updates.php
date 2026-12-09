@@ -130,6 +130,30 @@ class Updates implements Service {
 	}
 
 	/**
+	 * Whether WordPress.org has answered an update check: the stored update data
+	 * holds at least one of its entries. Only then does a missing entry mean a
+	 * component is not on WordPress.org.
+	 *
+	 * @param string $kind plugin or theme.
+	 * @return bool
+	 */
+	public function directory_answered( string $kind ): bool {
+		$transient = get_site_transient( 'theme' === $kind ? 'update_themes' : 'update_plugins' );
+		if ( ! is_object( $transient ) ) {
+			return false;
+		}
+		foreach ( array( 'response', 'no_update' ) as $list ) {
+			foreach ( isset( $transient->{$list} ) && is_array( $transient->{$list} ) ? $transient->{$list} : array() as $entry ) {
+				if ( self::is_directory( self::normalize( $entry ) ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * When a component last showed up in the update results with a vendor updater.
 	 *
 	 * @param string $id Component id.
