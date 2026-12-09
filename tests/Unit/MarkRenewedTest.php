@@ -357,4 +357,17 @@ final class MarkRenewedTest extends LicenseTestCase {
 		$this->assertStringContainsString( 'class="hide-if-js"', $html );
 		$this->assertStringNotContainsString( '<b>', $html );
 	}
+	public function test_privacy_export_and_erase_cover_who_marked_a_renewal(): void {
+		$tracker = $this->tracker();
+		( new MarkRenewed( $tracker, $this->licenses ) )->mark( (array) $tracker->row( self::LAPSED ), 7 );
+		Functions\when( 'get_user_by' )->justReturn( (object) array( 'ID' => 7 ) );
+		$privacy = new \AryanX\Axle\LicenseTracker\Privacy( $this->licenses );
+
+		$export = $privacy->export( 'marker@example.com' );
+		$this->assertSame( array( 'name' => 'Marked as renewed by', 'value' => 'marker@example.com' ), $export['data'][0]['data'][1] );
+
+		$this->assertTrue( $privacy->erase( 'marker@example.com' )['items_removed'] );
+		$record = MarkRenewed::read( $this->licenses->meta( self::LAPSED, MarkRenewed::META, null ) );
+		$this->assertSame( 0, $record['by'], 'The renewal stays, who marked it goes.' );
+	}
 }

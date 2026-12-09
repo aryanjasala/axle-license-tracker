@@ -92,10 +92,16 @@ class Privacy implements Service {
 					'value' => $component,
 				),
 			);
+			$names = array(
+				'saved_by'      => __( 'Details saved by', 'axle-license-tracker' ),
+				'marked_by'     => __( 'Marked as renewed by', 'axle-license-tracker' ),
+				'owner_email'   => __( 'Owner email', 'axle-license-tracker' ),
+				'account_email' => __( 'Account email', 'axle-license-tracker' ),
+			);
 			foreach ( $fields as $field ) {
 				$items[] = array(
-					'name'  => 'saved_by' === $field ? __( 'Details saved by', 'axle-license-tracker' ) : ( 'owner_email' === $field ? __( 'Owner email', 'axle-license-tracker' ) : __( 'Account email', 'axle-license-tracker' ) ),
-					'value' => 'saved_by' === $field ? (string) $email : (string) $this->licenses->meta( $component, '_axle_license_' . $field, '' ),
+					'name'  => $names[ $field ] ?? $field,
+					'value' => in_array( $field, array( 'saved_by', 'marked_by' ), true ) ? (string) $email : (string) $this->licenses->meta( $component, '_axle_license_' . $field, '' ),
 				);
 			}
 			$data[] = array(
@@ -124,7 +130,16 @@ class Privacy implements Service {
 		$removed = false;
 		foreach ( $this->matches( (string) $email ) as $component => $fields ) {
 			foreach ( $fields as $field ) {
-				$this->licenses->set_meta( $component, '_axle_license_' . $field, null );
+				if ( 'marked_by' === $field ) {
+					// Keep the renewal, forget who marked it.
+					$record = MarkRenewed::read( $this->licenses->meta( $component, MarkRenewed::META, null ) );
+					if ( $record ) {
+						$record['by'] = 0;
+						$this->licenses->set_meta( $component, MarkRenewed::META, $record );
+					}
+				} else {
+					$this->licenses->set_meta( $component, '_axle_license_' . $field, null );
+				}
 				$removed = true;
 			}
 		}
@@ -160,6 +175,10 @@ class Privacy implements Service {
 			if ( $user && (int) $this->licenses->meta( $component, '_axle_license_saved_by', 0 ) === (int) $user->ID ) {
 				$fields[] = 'saved_by';
 			}
+			$marked = $user ? MarkRenewed::read( $this->licenses->meta( $component, MarkRenewed::META, null ) ) : null;
+			if ( $user && $marked && $marked['by'] === (int) $user->ID ) {
+				$fields[] = 'marked_by';
+			}
 			if ( $fields ) {
 				$matches[ (string) $component ] = $fields;
 			}
@@ -179,7 +198,7 @@ class Privacy implements Service {
 		wp_add_privacy_policy_content(
 			'Axle License Tracker',
 			wp_kses_post(
-				'<p>' . __( 'Administrators can note who owns each premium plugin or theme license, with an owner email and the email of the vendor account. These are kept with the license details on this site, together with the user who last saved them, and are used to send renewal reminders. License keys are never stored, only a short fingerprint.', 'axle-license-tracker' ) . '</p><p>' . __( 'If you turn on the hub, this site fetches the license report of each site you add, once a day, with the application password you gave it. The report holds product names, license states, renewal dates, costs and key fingerprints, and no email addresses. Passwords are stored encrypted on this site. If you turn on the calendar feed, anyone who has its secret link can read renewal dates and costs. Nothing else is sent to other services.', 'axle-license-tracker' ) . '</p>'
+				'<p>' . __( 'Administrators can note who owns each premium plugin or theme license, with an owner email and the email of the vendor account. These are kept with the license details on this site, together with the user who last saved them and the user who marked a license as renewed, and are used to send renewal reminders. License keys are never stored, only a short fingerprint.', 'axle-license-tracker' ) . '</p><p>' . __( 'If you turn on the hub, this site fetches the license report of each site you add, once a day, with the application password you gave it. The report holds product names, license states, renewal dates, costs and key fingerprints, and no email addresses. Passwords are stored encrypted on this site. If you turn on the calendar feed, anyone who has its secret link can read renewal dates and costs. Nothing else is sent to other services.', 'axle-license-tracker' ) . '</p>'
 			)
 		);
 	}
