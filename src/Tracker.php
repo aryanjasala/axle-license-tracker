@@ -535,7 +535,7 @@ class Tracker {
 				// The vendor's own status wins over a date entered by hand.
 				$passed = true;
 				if ( '' === $note ) {
-					$note = __( 'The renewal date entered by hand has passed, but the vendor still says the license is valid. Move the date on.', 'axle-license-tracker' );
+					$note = __( 'The renewal date entered by hand has passed, but the vendor still says the license is valid. Mark it as renewed to move the date on.', 'axle-license-tracker' );
 				}
 			}
 		}
@@ -624,6 +624,19 @@ class Tracker {
 		 * @param array  $row Component row.
 		 */
 		$row['license_url'] = esc_url_raw( (string) apply_filters( 'axle_license_tracker_vendor_license_url', $url, $row ) );
+
+		// A renewal marked by hand, and whether the site has noticed it.
+		$record               = MarkRenewed::read( $this->licenses->meta( $id, MarkRenewed::META, null ) );
+		$row['marked']        = $record;
+		$row['unnoticed']     = MarkRenewed::unnoticed( $row, $record, $now );
+		$row['unnoticed_why'] = '';
+		$row['unnoticed_fix'] = '';
+		if ( '' !== $row['unnoticed'] && $record ) {
+			$help                 = MarkRenewed::explain( $row, $record, $row['unnoticed'], $this->updates->last_checked( (string) $component['kind'] ) );
+			$row['unnoticed_why'] = $help['why'];
+			$row['unnoticed_fix'] = $help['fix'];
+		}
+		$row['can_mark'] = MarkRenewed::can_mark( $row, $window[ $cycle ] ?? -1 );
 
 		return $row;
 	}

@@ -3,7 +3,7 @@
 const { test, expect } = require( './utils' );
 const { STORAGE_STATE } = require( './utils/config' );
 const { prepareSite, shot } = require( './utils/media' );
-const { seedDemo, seedRenewed, removeFixtures } = require( './seed' );
+const { seedDemo, seedRenewed, seedUnnoticed, removeFixtures } = require( './seed' );
 
 const SCREEN = '/wp-admin/plugins.php?page=axle-license-tracker';
 
@@ -56,5 +56,12 @@ test.describe( 'Screenshots', () => {
 		await page.goto( SCREEN );
 		await expect( page.locator( '.axle-license-renewed-notice' ) ).toBeVisible();
 		await shot( page, 5 );
+	} );
+
+	test( '6: renewed, but the site did not notice', async () => {
+		seedUnnoticed();
+		await page.goto( `${ SCREEN }&edit=${ encodeURIComponent( 'plugin:alc-edd-fixture/alc-edd-fixture.php' ) }` );
+		await expect( page.locator( '.axle-license-unnoticed-box' ) ).toBeVisible();
+		await shot( page, 6 );
 	} );
 } );

@@ -152,6 +152,9 @@ class PluginsScreen implements Service {
 				/* translators: %s: owner name. */
 				$out .= ' ' . esc_html( sprintf( __( 'Owner: %s.', 'axle-license-tracker' ), $row['owner'] ) );
 			}
+			if ( '' !== $row['unnoticed'] ) {
+				$out .= ' ' . sprintf( '<a href="%1$s" class="axle-license-unnoticed">%2$s</a>', esc_url( Page::url( array( 'edit' => $row['id'] ) ) . '#axle-license-renewal' ), esc_html__( 'Renewed already? See why the site has not noticed.', 'axle-license-tracker' ) );
+			}
 		}
 
 		return $out . '</span>';

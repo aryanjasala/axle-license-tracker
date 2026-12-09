@@ -12,6 +12,7 @@ use AryanX\Axle\LicenseTracker\Details;
 use AryanX\Axle\LicenseTracker\Download;
 use AryanX\Axle\LicenseTracker\Export;
 use AryanX\Axle\LicenseTracker\Format;
+use AryanX\Axle\LicenseTracker\MarkRenewed;
 use AryanX\Axle\LicenseTracker\Hub\Hub;
 use AryanX\Axle\LicenseTracker\Messages;
 use AryanX\Axle\LicenseTracker\Request;
@@ -165,7 +166,7 @@ class Page implements Service {
 			$tabs[] = array(
 				'id'      => 'details',
 				'title'   => __( 'Editing details', 'axle-license-tracker' ),
-				'content' => '<p>' . esc_html__( 'Add what detection cannot know: the renewal date, the cost, who owns the license and who gets reminders. What you enter wins over what was detected. Leave a field empty to use the detected value.', 'axle-license-tracker' ) . '</p><p>' . esc_html__( 'Costs are saved in the currency you choose and are never converted.', 'axle-license-tracker' ) . '</p>',
+				'content' => '<p>' . esc_html__( 'Add what detection cannot know: the renewal date, the cost, who owns the license and who gets reminders. What you enter wins over what was detected. Leave a field empty to use the detected value.', 'axle-license-tracker' ) . '</p><p>' . esc_html__( 'Costs are saved in the currency you choose and are never converted.', 'axle-license-tracker' ) . '</p><p>' . esc_html__( 'After you renew, use Mark as renewed. A renewal date you entered moves on by one cycle, and Undo puts it back. If the site still sees the license as expired or its update as blocked two days later, this screen says why and which vendor screen checks it again.', 'axle-license-tracker' ) . '</p>',
 			);
 		} elseif ( 'costs' === $tab ) {
 			$tabs[] = array(
@@ -684,7 +685,12 @@ class Page implements Service {
 		// The keys are the data-action names the axleLicenseTracker.rowActions filter sees; the
 		// span classes are prefixed, so none is one of core's ("edit", "delete", "filter").
 		$actions = array(
-			'edit'    => array( __( 'Edit details', 'axle-license-tracker' ), self::url( array( 'edit' => $row['id'] ) ) ), // axle: key is not a class.
+			'edit' => array( __( 'Edit details', 'axle-license-tracker' ), self::url( array( 'edit' => $row['id'] ) ) ), // axle: key is not a class.
+		);
+		if ( $row['can_mark'] ) {
+			$actions['renewed'] = array( __( 'Mark as renewed', 'axle-license-tracker' ), MarkRenewed::mark_url( (string) $row['id'] ) );
+		}
+		$actions += array(
 			'recheck' => array( __( 'Check again', 'axle-license-tracker' ), $recheck ),
 			'ignore'  => array( $row['ignored'] ? __( 'Stop ignoring', 'axle-license-tracker' ) : __( 'Ignore', 'axle-license-tracker' ), self::url( array( 'edit' => $row['id'] ) ) . '#axle-license-ignore' ),
 		);
@@ -789,6 +795,12 @@ class Page implements Service {
 		if ( '' !== $row['auto_renew'] ) {
 			echo '<br><span class="axle-license-muted">' . esc_html( 'yes' === $row['auto_renew'] ? __( 'Auto-renews', 'axle-license-tracker' ) : __( 'Manual renewal', 'axle-license-tracker' ) ) . '</span>';
 		}
+		if ( '' !== $row['unnoticed'] ) {
+			printf( '<br><a class="axle-license-warn axle-license-unnoticed" href="%1$s">%2$s</a>', esc_url( self::url( array( 'edit' => $row['id'] ) ) . '#axle-license-renewal' ), esc_html__( 'Renewed, but the site has not noticed', 'axle-license-tracker' ) );
+		} elseif ( MarkRenewed::open( $row['marked'] ) ) {
+			/* translators: %s: date. */
+			echo '<br><span class="axle-license-muted axle-license-marked">' . esc_html( sprintf( __( 'Marked as renewed on %s', 'axle-license-tracker' ), Format::day( (int) $row['marked']['at'] ) ) ) . '</span>';
+		}
 		echo '</td>';
 
 		// Cost.
@@ -865,6 +877,8 @@ class Page implements Service {
 			echo '<dt>' . esc_html( $label ) . '</dt><dd>' . wp_kses( $value, Parts::allowed_html() ) . '</dd>';
 		}
 		echo '</dl></section>';
+
+		$this->render_renewal( $row );
 
 		$value = static function ( string $field ) use ( $row, $input ) {
 			if ( array_key_exists( $field, $input ) ) {
@@ -1061,6 +1075,75 @@ class Page implements Service {
 			submit_button( __( 'Ignore this component', 'axle-license-tracker' ), 'secondary', 'axle-license-ignore-submit', false );
 		}
 		echo '</form>';
+	}
+
+	/**
+	 * The "Mark as renewed" card of the edit screen, with what happened since.
+	 *
+	 * @param array $row Row.
+	 */
+	private function render_renewal( array $row ): void {
+		$record = is_array( $row['marked'] ) ? $row['marked'] : null;
+		if ( ! $row['can_mark'] && ! $record ) {
+			return;
+		}
+
+		echo '<section class="axle-card axle-license-renewal" aria-labelledby="axle-license-renewal"><h2 class="axle-card__title" id="axle-license-renewal">' . esc_html__( 'Renewal', 'axle-license-tracker' ) . '</h2>';
+		if ( $record ) {
+			$user = $record['by'] ? get_userdata( $record['by'] ) : false;
+			echo '<p>' . esc_html(
+				$user
+					/* translators: 1: date, 2: person's name. */
+					? sprintf( __( 'Marked as renewed on %1$s by %2$s.', 'axle-license-tracker' ), Format::day( $record['at'] ), $user->display_name )
+					/* translators: %s: date. */
+					: sprintf( __( 'Marked as renewed on %s.', 'axle-license-tracker' ), Format::day( $record['at'] ) )
+			);
+			if ( '' !== $record['to'] ) {
+				/* translators: 1: date before, 2: date after. */
+				echo ' ' . esc_html( sprintf( __( 'The renewal date moved from %1$s to %2$s.', 'axle-license-tracker' ), Format::date( $record['from'] ), Format::date( $record['to'] ) ) );
+			}
+			if ( MarkRenewed::undoable( $row, $record ) ) {
+				printf( ' <a class="axle-license-undo" href="%1$s">%2$s</a>', esc_url( MarkRenewed::undo_url( (string) $row['id'], $record['at'] ) ), esc_html__( 'Undo', 'axle-license-tracker' ) );
+			}
+			echo '</p>';
+
+			if ( '' !== $row['unnoticed'] ) {
+				printf(
+					'<div class="notice notice-warning inline axle-license-unnoticed-box"><p><strong>%1$s</strong></p><p>%2$s %3$s</p>%4$s</div>',
+					esc_html( MarkRenewed::headline( $row ) ),
+					esc_html( $row['unnoticed_why'] ),
+					esc_html( $row['unnoticed_fix'] ),
+					'' !== $row['license_url'] ? sprintf(
+						'<p><a class="button" href="%1$s"%2$s>%3$s</a></p>',
+						esc_url( $row['license_url'] ),
+						0 !== strpos( $row['license_url'], admin_url() ) ? ' target="_blank" rel="noopener noreferrer"' : '',
+						esc_html__( 'Open the license screen', 'axle-license-tracker' )
+					) : ''
+				);
+			} elseif ( MarkRenewed::open( $record ) && MarkRenewed::lapsed( $row ) ) {
+				/* translators: %d: number of days. */
+				echo '<p class="description">' . esc_html( sprintf( _n( 'This site still sees it as lapsed. Vendors can keep the old status for up to a day; if it is still so after %d day, this screen says why.', 'This site still sees it as lapsed. Vendors can keep the old status for up to a day; if it is still so after %d days, this screen says why.', MarkRenewed::grace_days(), 'axle-license-tracker' ), MarkRenewed::grace_days() ) ) . '</p>';
+			} elseif ( $record['noticed'] ) {
+				/* translators: %s: date. */
+				echo '<p class="description">' . esc_html( sprintf( __( 'The site showed the renewal on %s.', 'axle-license-tracker' ), Format::day( $record['noticed'] ) ) ) . '</p>';
+			}
+		}
+
+		if ( $row['can_mark'] ) {
+			$next = MarkRenewed::next_date( $row, \AryanX\Axle\LicenseTracker\Forecast::today() );
+			echo '<p>' . esc_html(
+				'' !== $next
+					/* translators: 1: date before, 2: date after. */
+					? sprintf( __( 'Renewed it? Mark it as renewed and the renewal date moves from %1$s to %2$s. You can undo it.', 'axle-license-tracker' ), Format::date( $row['renewal_set'] ), Format::date( $next ) )
+					/* translators: %d: number of days. */
+					: sprintf( _n( 'Renewed it with the vendor? Mark it as renewed. If this site still sees it as lapsed %d day later, this screen says why and what to do.', 'Renewed it with the vendor? Mark it as renewed. If this site still sees it as lapsed %d days later, this screen says why and what to do.', MarkRenewed::grace_days(), 'axle-license-tracker' ), MarkRenewed::grace_days() )
+			) . '</p>';
+			printf( '<form method="post" action="%s"><input type="hidden" name="action" value="%s"><input type="hidden" name="component" value="%s"><input type="hidden" name="back" value="edit">', esc_url( Parts::post_url() ), esc_attr( MarkRenewed::MARK ), esc_attr( (string) $row['id'] ) );
+			Parts::nonce( MarkRenewed::MARK );
+			submit_button( __( 'Mark as renewed', 'axle-license-tracker' ), 'secondary', 'axle-license-mark-renewed', false );
+			echo '</form>';
+		}
+		echo '</section>';
 	}
 
 	/**

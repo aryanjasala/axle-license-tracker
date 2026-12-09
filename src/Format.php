@@ -35,4 +35,16 @@ final class Format {
 
 		return wp_date( '' !== $format ? $format : 'F j, Y', $time, new \DateTimeZone( 'UTC' ) );
 	}
+
+	/**
+	 * The day of a moment, in the site's date format and time zone.
+	 *
+	 * @param int $timestamp Unix time.
+	 * @return string
+	 */
+	public static function day( int $timestamp ): string {
+		$format = (string) get_option( 'date_format' );
+
+		return (string) wp_date( '' !== $format ? $format : 'F j, Y', $timestamp );
+	}
 }

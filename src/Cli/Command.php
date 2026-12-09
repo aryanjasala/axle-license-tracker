@@ -11,6 +11,7 @@ use AryanX\Axle\LicenseTracker\Details;
 use AryanX\Axle\LicenseTracker\Export;
 use AryanX\Axle\LicenseTracker\Forecast;
 use AryanX\Axle\LicenseTracker\Hub\Hub;
+use AryanX\Axle\LicenseTracker\MarkRenewed;
 use AryanX\Axle\LicenseTracker\Reminders;
 use AryanX\Axle\LicenseTracker\Report;
 use AryanX\Axle\LicenseTracker\Tracker;
@@ -63,20 +64,29 @@ final class Command {
 	private Hub $hub;
 
 	/**
+	 * "Mark as renewed".
+	 *
+	 * @var MarkRenewed|null
+	 */
+	private ?MarkRenewed $mark;
+
+	/**
 	 * Sets up the command.
 	 *
-	 * @param Tracker   $tracker   Rows.
-	 * @param Details   $details   Manual details.
-	 * @param Reminders $reminders Reminders.
-	 * @param Export    $export    Exports.
-	 * @param Hub       $hub       The hub.
+	 * @param Tracker          $tracker   Rows.
+	 * @param Details          $details   Manual details.
+	 * @param Reminders        $reminders Reminders.
+	 * @param Export           $export    Exports.
+	 * @param Hub              $hub       The hub.
+	 * @param MarkRenewed|null $mark      "Mark as renewed".
 	 */
-	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub ) {
+	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub, ?MarkRenewed $mark = null ) {
 		$this->tracker   = $tracker;
 		$this->details   = $details;
 		$this->reminders = $reminders;
 		$this->export    = $export;
 		$this->hub       = $hub;
+		$this->mark      = $mark;
 	}
 
 	/**
@@ -141,6 +151,12 @@ final class Command {
 	public function show( $args, $assoc_args ): void {
 		$row = $this->row( (string) $args[0] );
 		$out = Report::component( $row, true );
+		if ( is_array( $row['marked'] ) ) {
+			$out['marked_renewed'] = gmdate( 'c', (int) $row['marked']['at'] );
+		}
+		if ( '' !== $row['unnoticed'] ) {
+			$out['not_noticed'] = $row['unnoticed_why'] . ' ' . $row['unnoticed_fix'];
+		}
 		$fmt = (string) ( $assoc_args['format'] ?? 'table' );
 		if ( 'table' === $fmt ) {
 			$items = array();
@@ -375,6 +391,50 @@ final class Command {
 		$this->tracker->flush();
 		$this->tracker->sync();
 		\WP_CLI::success( sprintf( 'Saved details for %s.', $row['name'] ) );
+	}
+
+	/**
+	 * Marks a license as renewed. A renewal date entered by hand moves on by one
+	 * cycle. If the site still sees the license as expired or blocked two days
+	 * later, `show` and the Licenses screen say why.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <component>
+	 * : Component id.
+	 *
+	 * [--undo]
+	 * : Take the last mark back, with the renewal date it moved.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-license-tracker renewed plugin:gravityforms/gravityforms.php
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function renewed( $args, $assoc_args ): void {
+		$row = $this->row( (string) $args[0] );
+		if ( ! $this->mark ) {
+			\WP_CLI::error( 'Not available.' );
+			return;
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'undo', false ) ) {
+			$record = is_array( $row['marked'] ) ? $row['marked'] : null;
+			if ( ! $record || ! $this->mark->undo( $row['id'], (int) $record['at'] ) ) {
+				\WP_CLI::error( sprintf( '%s is not marked as renewed.', $row['name'] ) );
+			}
+			\WP_CLI::success( sprintf( '%s is no longer marked as renewed.', $row['name'] ) );
+			return;
+		}
+
+		$record = $this->mark->mark( $row, get_current_user_id() );
+		if ( ! $record ) {
+			\WP_CLI::error( sprintf( '%s cannot be marked as renewed now: nothing is due, or an earlier mark is still waiting.', $row['name'] ) );
+			return;
+		}
+		$this->tracker->sync();
+		\WP_CLI::success( '' !== $record['to'] ? sprintf( 'Marked %1$s as renewed. Next renewal: %2$s.', $row['name'], $record['to'] ) : sprintf( 'Marked %s as renewed.', $row['name'] ) );
 	}
 
 	/**
