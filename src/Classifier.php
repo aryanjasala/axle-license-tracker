@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  * 4. an Update URI header that is not WordPress.org: premium, with that host
  * 5. a non-WordPress.org entry in the update transient: premium (a vendor updater answers)
  * 6. an updater or licensing SDK in its code: premium
- * 7. a known vendor by folder or author URL: premium
+ * 7. a known vendor by folder, or by author URL once WordPress.org has answered: premium
  * 8. none of these after WordPress checked for updates: custom code, else unknown
  */
 class Classifier {
@@ -130,9 +130,12 @@ class Classifier {
 		} else {
 			$adapter = $this->registry->for_component( $component, array( 'sdks' => $sdks ) );
 			$vendor  = $this->vendors->match( $component );
-			if ( $adapter || $result['updater'] || $vendor ) {
+			// The same vendors publish free plugins on WordPress.org. A match on the author
+			// URL alone counts only once WordPress.org has answered and did not list it.
+			$licensed = $vendor && ( in_array( (string) $component['slug'], $vendor['slugs'], true ) || $this->updates->directory_answered( (string) $component['kind'] ) );
+			if ( $adapter || $result['updater'] || $licensed ) {
 				$result['type'] = 'premium';
-			} elseif ( $this->updates->checked( $component['kind'] ) && $scanned ) {
+			} elseif ( ! $vendor && $this->updates->checked( $component['kind'] ) && $scanned ) {
 				$result['type'] = 'custom';
 			}
 			if ( $adapter ) {

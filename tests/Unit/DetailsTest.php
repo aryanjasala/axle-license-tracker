@@ -162,4 +162,39 @@ final class DetailsTest extends LicenseTestCase {
 		$this->assertArrayNotHasKey( '_axle_license_currency', $this->meta[100] );
 		$this->assertArrayHasKey( 'renewal', $details->save( $component, array( 'renewal' => 'soon' ), 7 ) );
 	}
+	public function test_a_decimal_comma_is_a_decimal_mark(): void {
+		$this->assertSame( 19900, Details::to_minor( '199,00', 'EUR' ) );
+		$this->assertSame( 19950, Details::to_minor( '199,5', 'EUR' ) );
+		$this->assertSame( 129900, Details::to_minor( '1.299,00', 'EUR' ) );
+		$this->assertSame( 129900, Details::to_minor( '1 299,00', 'EUR' ) );
+		$this->assertSame( 129900, Details::to_minor( "1\u{00A0}299,00", 'EUR' ) );
+		// A comma with three digits after it still groups thousands.
+		$this->assertSame( 129900, Details::to_minor( '1,299', 'USD' ) );
+		$this->assertSame( 129900, Details::to_minor( '1,299.00', 'USD' ) );
+		$this->assertSame( 1299000, Details::to_minor( '12,990.00', 'USD' ) );
+		$this->assertNull( Details::to_minor( '1,5', 'JPY' ) );
+		$this->assertNull( Details::to_minor( '1,2,3', 'EUR' ) );
+	}
+
+	public function test_changing_only_the_currency_keeps_the_amount_it_was_entered_as(): void {
+		$licenses  = new Licenses();
+		$details   = new Details( $licenses );
+		$component = $this->plugin( 'pro/pro.php' );
+		$details->save( $component, array( 'cost' => '199.00', 'currency' => 'USD' ), 7 );
+		$this->assertSame( 19900, $this->meta[100]['_axle_license_cost'] );
+
+		// 199.00 USD becomes 199 JPY, not 19,900 JPY.
+		$this->assertSame( array(), $details->save( $component, array( 'currency' => 'JPY' ), 7 ) );
+		$this->assertSame( 199, $this->meta[100]['_axle_license_cost'] );
+		$this->assertSame( 'JPY', $this->meta[100]['_axle_license_currency'] );
+
+		$this->assertSame( array(), $details->save( $component, array( 'currency' => 'EUR' ), 7 ) );
+		$this->assertSame( 19900, $this->meta[100]['_axle_license_cost'] );
+
+		// An amount the new currency cannot hold is refused, and nothing changes.
+		$this->assertSame( array(), $details->save( $component, array( 'cost' => '199.50', 'currency' => 'EUR' ), 7 ) );
+		$this->assertArrayHasKey( 'cost', $details->save( $component, array( 'currency' => 'JPY' ), 7 ) );
+		$this->assertSame( 'EUR', $this->meta[100]['_axle_license_currency'] );
+		$this->assertSame( 19950, $this->meta[100]['_axle_license_cost'] );
+	}
 }

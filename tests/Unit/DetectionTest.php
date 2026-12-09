@@ -305,6 +305,55 @@ final class DetectionTest extends LicenseTestCase {
 		$this->assertSame( 'ok', Risk::assess( $component, $premium, array(), $version, $now, $now )['risk'] );
 	}
 
+	public function test_an_unreadable_folder_inside_a_plugin_does_not_stop_the_scan(): void {
+		$dir    = $this->make(
+			array(
+				'pro.php'               => '<?php // main',
+				'freemius/start.php'    => '<?php',
+				'cache/locked/x.php'    => '<?php',
+			)
+		);
+		$locked = $dir . '/cache/locked';
+		chmod( $locked, 0000 );
+		try {
+			if ( is_readable( $locked ) ) {
+				$this->markTestSkipped( 'Running as a user who can read any folder.' );
+			}
+			$scanner = new Scanner( new Store(), new Inventory() );
+			$this->assertSame( array( 'freemius' ), $scanner->scan( $this->plugin( 'pro/pro.php', array( 'path' => $dir ) ) ) );
+			$this->assertArrayHasKey( 'pro.php', $scanner->files( $dir ) );
+			$this->assertSame( array(), $scanner->files( $dir . '/missing' ) );
+		} finally {
+			chmod( $locked, 0755 );
+		}
+	}
+
+	public function test_a_free_plugin_from_a_listed_vendor_is_premium_only_once_wordpress_org_has_answered(): void {
+		$store   = new Store();
+		$scanner = new Scanner( $store, new Inventory() );
+		$c       = new Classifier( new Updates( $store ), $scanner, new Vendors(), new Registry() );
+		$free    = $this->plugin( 'elementor/elementor.php', array( 'author_uri' => 'https://elementor.com/' ) );
+		$woo     = $this->plugin( 'woo-blocks/woo-blocks.php', array( 'author_uri' => 'https://woocommerce.com/' ) );
+
+		// Before the first update check, or on a site that cannot reach WordPress.org.
+		$this->assertNotSame( 'premium', $c->classify( $free )['type'] );
+		$this->assertNotSame( 'premium', $c->classify( $woo )['type'] );
+		$this->site_transients['update_plugins'] = (object) array(
+			'last_checked' => time(),
+			'response'     => array(),
+			'no_update'    => array(),
+		);
+		$this->assertNotSame( 'premium', $c->classify( $free )['type'], 'Checked, but WordPress.org never answered.' );
+		// A folder name is enough on its own: these are never on WordPress.org.
+		$this->assertSame( 'premium', $c->classify( $this->plugin( 'wp-rocket/wp-rocket.php' ) )['type'] );
+
+		// WordPress.org answered for other plugins and not for this one: it is not on WordPress.org.
+		$this->site_transients['update_plugins']->no_update = array( 'hello.php' => (object) array( 'id' => 'w.org/plugins/hello-dolly' ) );
+		$this->assertSame( 'premium', $c->classify( $woo )['type'] );
+		$this->site_transients['update_plugins']->no_update['elementor/elementor.php'] = (object) array( 'id' => 'w.org/plugins/elementor' );
+		$this->assertSame( 'directory', $c->classify( $free )['type'] );
+	}
+
 	/**
 	 * Makes a temporary folder with files.
 	 *

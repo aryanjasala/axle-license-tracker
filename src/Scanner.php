@@ -269,27 +269,34 @@ class Scanner implements Service {
 		$max_depth = self::max_depth();
 		$max_bytes = self::max_bytes();
 		$files     = array();
-		$iterator  = new \RecursiveIteratorIterator(
-			new \RecursiveDirectoryIterator( $path, \FilesystemIterator::SKIP_DOTS ),
-			\RecursiveIteratorIterator::SELF_FIRST
-		);
-		$iterator->setMaxDepth( $max_depth );
-		foreach ( $iterator as $file ) {
-			/**
-			 * A file or folder.
-			 *
-			 * @var \SplFileInfo $file
-			 */
-			$relative = ltrim( str_replace( '\\', '/', substr( $file->getPathname(), strlen( $path ) ) ), '/' );
-			if ( $file->isDir() ) {
-				// A folder path can be a signature on its own (bsf-core/).
-				$files[ $relative . '/' ] = '';
-				continue;
+		try {
+			// A folder PHP cannot read (a cache owned by another user) is skipped, not fatal.
+			$iterator = new \RecursiveIteratorIterator(
+				new \RecursiveDirectoryIterator( $path, \FilesystemIterator::SKIP_DOTS ),
+				\RecursiveIteratorIterator::SELF_FIRST,
+				\RecursiveIteratorIterator::CATCH_GET_CHILD
+			);
+			$iterator->setMaxDepth( $max_depth );
+			foreach ( $iterator as $file ) {
+				/**
+				 * A file or folder.
+				 *
+				 * @var \SplFileInfo $file
+				 */
+				$relative = ltrim( str_replace( '\\', '/', substr( $file->getPathname(), strlen( $path ) ) ), '/' );
+				if ( $file->isDir() ) {
+					// A folder path can be a signature on its own (bsf-core/).
+					$files[ $relative . '/' ] = '';
+					continue;
+				}
+				if ( 'php' !== strtolower( $file->getExtension() ) || $file->getSize() > $max_bytes || ! $file->isReadable() ) {
+					continue;
+				}
+				$files[ $relative ] = $file->getPathname();
 			}
-			if ( 'php' !== strtolower( $file->getExtension() ) || $file->getSize() > $max_bytes ) {
-				continue;
-			}
-			$files[ $relative ] = $file->getPathname();
+		} catch ( \UnexpectedValueException $e ) {
+			// The component's own folder cannot be read: nothing to scan.
+			return array();
 		}
 
 		// Folders only match path signatures; content patterns skip them.

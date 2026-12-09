@@ -58,10 +58,14 @@ What you enter wins over what was detected, and the list marks it "set by hand".
 
 A daily cron event (`axle_license_tracker_daily`) checks every tracked component again, then sends:
 
-- a reminder before a renewal date, at 30, 14, 7 and 1 days by default (Plugins > Licenses > Reminders, or `axle_license_tracker_reminder_days`). A date 7 days out gets the 7-day reminder only, not the 30 and 14 ones as well.
-- an alert when a license is expired, or its updates are blocked or at risk (on by default)
+- a reminder before a renewal date, at 30, 14, 7 and 1 days by default (Plugins > Licenses > Settings, or `axle_license_tracker_reminder_days`). A date 7 days out gets the 7-day reminder only, not the 30 and 14 ones as well. Monthly licenses use only the days under 28 (`axle_license_tracker_cycle_reminder_days`). An empty list sends no renewal reminders.
+- an alert when a license is expired, or its updates are blocked or at risk (on by default). Each problem alerts once while it lasts; when it ends and later comes back, that is a new alert. A new vulnerability flag on a license that is already at risk gets its own alert.
 - an email when a license goes from expired to valid and the site is behind a newer version (with the alerts)
 - a monthly digest of every license (off by default)
+
+Each person gets their own email: the site admin (unless "Send to the site admin" is off), the extra addresses in the settings and the license's owner email, so nobody sees the other addresses.
+
+A renewal date entered by hand that has passed moves on by a cycle (a year, or a month) when the license renews by itself, so the reminders follow the next date. When it does not renew by itself and no reader knows the vendor, the license counts as expired. When a reader says the license is valid, the vendor wins and the screen asks for a new date.
 
 Dates in emails and notices use the site's date format (Settings > General), and "today" is the site's time zone, so a renewal near midnight lands in the same month in the reminders and the forecast.
 
@@ -125,9 +129,10 @@ Off by default. On the Costs tab, "Turn on the calendar feed" makes a private li
 | `axle_license_tracker_scan_max_depth` | `( int $depth )` | Folders deep the scan reads. Default 3, 0 to 10 |
 | `axle_license_tracker_scan_max_file_bytes` | `( int $bytes )` | Largest file the scan reads. Default 524288, 1 KB to 5 MB |
 | `axle_license_tracker_scan_batch_size` | `( int $size )` | Components scanned per cron run. Default 5, 1 to 50 |
-| `axle_license_tracker_reminder_days` | `( int[] $days )` | Days before a renewal date for reminders. Default the setting, 30, 14, 7 and 1 |
+| `axle_license_tracker_reminder_days` | `( int[] $days )` | Days before a renewal date for reminders. Default the setting, 30, 14, 7 and 1. Empty sends none |
+| `axle_license_tracker_cycle_reminder_days` | `( int[] $days, string $cycle )` | Reminder days for one billing cycle. Default every day, but only those under 28 for monthly licenses |
 | `axle_license_tracker_reminder_recipients` | `( string[] $recipients, ?array $row, string $kind )` | Who gets a reminder, alert or digest. Kind is `renewal`, `alert` or `digest` |
-| `axle_license_tracker_reminder_email` | `( array $email, array $row, int\|string $threshold, string $kind )` | Subject and body of a reminder or alert |
+| `axle_license_tracker_reminder_email` | `( array $email, array $row, int\|string $threshold, string $kind )` | Subject and body of a reminder or alert. An alert's threshold is `expired`, `blocked`, `at-risk` or `flagged` |
 | `axle_license_tracker_last_chance_days` | `( int $days )` | Reminder days that carry the "available now, not after the date" line. Default 14 |
 | `axle_license_tracker_update_downloadable` | `( bool $downloadable, array $row, string $to )` | Whether the newer version can be downloaded now. Default: the update has a package and the license is not expired, invalid or missing |
 | `axle_license_tracker_update_link` | `( array $link, array $row, int $user_id )` | The link a person gets: `url`, `label`, `kind` (`rehearse` or `update`) |
@@ -148,6 +153,7 @@ Off by default. On the Costs tab, "Turn on the calendar feed" makes a private li
 | `axle_license_tracker_hub_backoff` | `( int $seconds, int $fails, string $site )` | Seconds to wait after a failed sync. Default 1 hour doubled for each failure in a row, at most a day |
 | `axle_license_tracker_hub_batch` | `( int $batch )` | Sites per sync run. Default 5, 1 to 25 |
 | `axle_license_tracker_hub_timeout` | `( int $seconds )` | How long to wait for a site. Default 15, 3 to 60 |
+| `axle_license_tracker_hub_request_seconds` | `( int $seconds )` | How long "Sync all sites now" runs in the request before the other sites sync in the background. Default 40, 10 to 300 |
 | `axle_license_tracker_hub_max_bytes` | `( int $bytes )` | Largest report the hub reads. Default 1 MB, 10 KB to 10 MB |
 | `axle_license_tracker_hub_max_components` | `( int $max )` | Components kept from one site. Default 500, 10 to 2000 |
 | `axle_license_tracker_hub_health_fails` | `( int $fails )` | Failed syncs in a row before Site Health complains about a site. Default 3 |
@@ -280,7 +286,7 @@ Owner and account emails in license details are personal data, as is the user wh
 ## Limits
 
 - No vendor is contacted, so a stored state can be out of date. Each row says how old it is.
-- Only the active theme's TGMPA list is known, so bundled plugins of an inactive theme show as custom.
+- Only the active theme's TGMPA list is known, so bundled plugins of an inactive theme show as custom. TGMPA builds its list on wp-admin pages only; the list read there is kept with the theme and its version for cron, REST and WP-CLI, until the theme changes.
 - On multisite each site has its own list of the same network-wide plugins, its own hub and its own calendar feed. A Network Admin screen is not part of this version.
 - The hub shows what each site last reported, up to a day old. A site you cannot reach keeps showing its last good report, with the failure and its reason beside it.
 - Adapters read storage formats checked against each vendor's public code or documented behaviour. A vendor can change its format; an unreadable state shows as unknown, never as valid.

@@ -16,6 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * - `seen`: when each component last showed up in the update results
  * - `versions`: the installed version of each component and since when
  * - `digest`: the month the last digest went out
+ * - `bundles`: the theme's TGMPA list as last read in wp-admin, with the theme it belongs to
  */
 class Store {
 
@@ -31,7 +32,7 @@ class Store {
 	/**
 	 * All data.
 	 *
-	 * @return array{scan: array, seen: array, versions: array, digest: string}
+	 * @return array{scan: array, seen: array, versions: array, digest: string, bundles: array}
 	 */
 	public function all(): array {
 		if ( null === $this->data ) {
@@ -42,6 +43,7 @@ class Store {
 				'seen'     => isset( $raw['seen'] ) && is_array( $raw['seen'] ) ? $raw['seen'] : array(),
 				'versions' => isset( $raw['versions'] ) && is_array( $raw['versions'] ) ? $raw['versions'] : array(),
 				'digest'   => isset( $raw['digest'] ) ? (string) $raw['digest'] : '',
+				'bundles'  => isset( $raw['bundles'] ) && is_array( $raw['bundles'] ) ? $raw['bundles'] : array(),
 			);
 		}
 
@@ -51,7 +53,7 @@ class Store {
 	/**
 	 * One section.
 	 *
-	 * @param string $section scan, seen, versions or digest.
+	 * @param string $section scan, seen, versions, digest or bundles.
 	 * @return mixed
 	 */
 	public function get( string $section ) {

@@ -11,7 +11,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Adds the License reporter role and the daily check on activation, and
- * removes the scheduled events on deactivation.
+ * removes the scheduled events on deactivation. On a network, each site adds
+ * the role itself (Upgrade, and initialize_site() for new sites).
  */
 final class Lifecycle {
 
@@ -27,6 +28,23 @@ final class Lifecycle {
 		unset( $network_wide );
 		self::add_role();
 		self::schedule();
+	}
+
+	/**
+	 * Adds the role to a new site of a network where the plugin is network-active.
+	 * Older sites add it on their first load (see Upgrade).
+	 *
+	 * @param mixed $site The new site, a WP_Site.
+	 */
+	public static function initialize_site( $site ): void {
+		$active = get_site_option( 'active_sitewide_plugins', array() );
+		if ( ! is_object( $site ) || empty( $site->blog_id ) || ! is_array( $active ) || ! isset( $active[ plugin_basename( PLUGIN_FILE ) ] ) ) {
+			return;
+		}
+
+		switch_to_blog( (int) $site->blog_id );
+		self::add_role();
+		restore_current_blog();
 	}
 
 	/**

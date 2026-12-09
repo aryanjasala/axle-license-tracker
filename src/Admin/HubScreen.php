@@ -514,7 +514,7 @@ class HubScreen implements Service {
 			Parts::redirect( array( 'tab' => 'sites' ), 'success', sprintf( _n( '%1$s was checked: %2$d license.', '%1$s was checked: %2$d licenses.', $result['count'], 'axle-license-tracker' ), $site['label'], $result['count'] ) );
 		}
 
-		$results = $this->hub->sync_due( $all );
+		$results = $this->hub->sync_due( $all, Hub::request_seconds() );
 		$failed  = count( array_filter( $results, 'is_wp_error' ) );
 		$waiting = max( 0, count( $this->hub->sites()->all() ) - count( $results ) );
 		/* translators: 1: number of sites checked, 2: number that failed. */

@@ -94,6 +94,30 @@ final class Forecast {
 	}
 
 	/**
+	 * The first renewal on or after a day, counting whole cycles from a date.
+	 *
+	 * @param string $date  Y-m-d, the date as entered.
+	 * @param string $cycle monthly, or anything else for yearly.
+	 * @param string $today Y-m-d.
+	 * @return string Y-m-d; the date itself when it is not before $today or not a date.
+	 */
+	public static function next_on_or_after( string $date, string $cycle, string $today ): string {
+		if ( $date >= $today || ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m ) ) {
+			return $date;
+		}
+
+		$step  = 'monthly' === $cycle ? 1 : 12;
+		$moved = 0;
+		$next  = $date;
+		while ( $next < $today && $moved < 1200 ) {
+			$moved += $step;
+			$next   = self::add_months( (int) $m[1], (int) $m[2], (int) $m[3], $moved );
+		}
+
+		return $next;
+	}
+
+	/**
 	 * A date some months later, with the day cut back to the month's length.
 	 *
 	 * @param int $year   Year.

@@ -241,9 +241,9 @@ test.describe( 'Axle License Tracker', () => {
 		succeeds( 'option', 'delete', 'alc_fixture_mail' );
 		wp( 'cron', 'event', 'run', 'axle_license_tracker_daily' );
 		wp( 'cron', 'event', 'run', 'axle_license_tracker_daily' );
+		// One email per person, so nobody sees the other addresses.
 		const reminders = mails().filter( ( mail ) => mail.subject.includes( 'ALC EDD Fixture renews in 7 days' ) );
-		expect( reminders ).toHaveLength( 1 );
-		expect( reminders[ 0 ].to ).toEqual( [ 'admin@example.com', 'owner@example.com' ] );
+		expect( reminders.map( ( mail ) => mail.to ) ).toEqual( [ [ 'admin@example.com' ], [ 'owner@example.com' ] ] );
 		expect( reminders[ 0 ].message ).toContain( 'Cost: 199.00 USD.' );
 		expect( meta( ID.edd, '_axle_license_reminders_sent' ) ).toContain( `renewal:${ renewal }:7` );
 		// Alerts go out once too.
@@ -275,16 +275,73 @@ test.describe( 'Axle License Tracker', () => {
 		await page.getByRole( 'button', { name: 'Save settings' } ).click();
 		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'Settings saved.' );
 		const settings = JSON.parse( wp( 'option', 'get', 'axle_license_tracker_settings', '--format=json' ) );
-		expect( settings ).toEqual( { reminder_days: [ 20, 5 ], recipients: [ 'billing@example.com' ], alerts: true, digest: true, hub: false } );
+		expect( settings ).toEqual( { reminder_days: [ 20, 5 ], recipients: [ 'billing@example.com' ], send_admin: true, alerts: true, digest: true, hub: false } );
 
 		// The digest goes out once a month, to the extra recipient too.
 		succeeds( 'option', 'delete', 'alc_fixture_mail' );
 		wp( 'cron', 'event', 'run', 'axle_license_tracker_daily' );
 		wp( 'cron', 'event', 'run', 'axle_license_tracker_daily' );
 		const digests = mails().filter( ( mail ) => mail.subject.includes( 'Monthly license digest' ) );
-		expect( digests ).toHaveLength( 1 );
-		expect( digests[ 0 ].to ).toEqual( [ 'admin@example.com', 'billing@example.com' ] );
+		expect( digests.map( ( mail ) => mail.to ) ).toEqual( [ [ 'admin@example.com' ], [ 'billing@example.com' ] ] );
 		wp( 'option', 'delete', 'axle_license_tracker_settings' );
+	} );
+
+	test( 'on a client site the admin copy can be stopped, and clearing the days turns reminders off', async ( { page } ) => {
+		const planned = () => JSON.parse( wp( 'axle-license-tracker', 'remind', '--dry-run', '--format=json' ) || '[]' ).filter( ( message ) => message.component === ID.edd && 'renewal' === message.kind );
+		try {
+			await page.goto( `${ SCREEN }&tab=settings` );
+			await page.getByLabel( 'Remind before renewal' ).fill( '6' );
+			await page.getByLabel( 'Also send to' ).fill( 'billing@example.com' );
+			await expect( page.getByLabel( 'Send to the site admin' ) ).toBeChecked();
+			await page.getByLabel( 'Send to the site admin' ).uncheck();
+			await page.getByRole( 'button', { name: 'Save settings' } ).click();
+			await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'Settings saved.' );
+			await expect( page.getByLabel( 'Send to the site admin' ) ).not.toBeChecked();
+
+			wp( 'axle-license-tracker', 'set', ID.edd, `--renewal=${ day( 6 ) }` );
+			expect( planned().map( ( message ) => message.recipients ) ).toEqual( [ 'billing@example.com, owner@example.com' ] );
+			succeeds( 'option', 'delete', 'alc_fixture_mail' );
+			wp( 'cron', 'event', 'run', 'axle_license_tracker_daily' );
+			const sent = mails().filter( ( mail ) => mail.subject.includes( 'ALC EDD Fixture renews in 6 days' ) );
+			expect( sent.map( ( mail ) => mail.to ) ).toEqual( [ [ 'billing@example.com' ], [ 'owner@example.com' ] ] );
+			expect( mails().filter( ( mail ) => mail.to.includes( 'admin@example.com' ) ) ).toHaveLength( 0 );
+
+			// Clearing the days saves "none", not the defaults.
+			await page.goto( `${ SCREEN }&tab=settings` );
+			await page.getByLabel( 'Remind before renewal' ).fill( '' );
+			await page.getByRole( 'button', { name: 'Save settings' } ).click();
+			await expect( page.getByLabel( 'Remind before renewal' ) ).toHaveValue( '' );
+			expect( JSON.parse( wp( 'option', 'get', 'axle_license_tracker_settings', '--format=json' ) ).reminder_days ).toEqual( [] );
+			wp( 'axle-license-tracker', 'set', ID.edd, `--renewal=${ day( 5 ) }` );
+			expect( planned() ).toEqual( [] );
+		} finally {
+			wp( 'option', 'delete', 'axle_license_tracker_settings' );
+			wp( 'axle-license-tracker', 'set', ID.edd, `--renewal=${ day( 7 ) }` );
+		}
+	} );
+
+	test( 'a renewal date entered by hand that passes lapses, or moves on when it renews by itself', async ( { page } ) => {
+		// No adapter reads this vendor, so the date entered by hand is all the plugin knows.
+		wp( 'axle-license-tracker', 'set', ID.silent, `--renewal=${ day( -8 ) }`, '--cycle=yearly', '--auto-renew=no' );
+		try {
+			expect( seed.rows()[ ID.silent ].state ).toBe( 'expired' );
+			await page.goto( SCREEN );
+			await expect( row( page, ID.silent ).locator( '.axle-license-state-expired' ) ).toHaveText( 'Expired' );
+			await expect( row( page, ID.silent ) ).toContainText( 'does not renew by itself' );
+			succeeds( 'option', 'delete', 'alc_fixture_mail' );
+			wp( 'cron', 'event', 'run', 'axle_license_tracker_daily' );
+			expect( mails().filter( ( mail ) => mail.subject.includes( 'ALC Silent Fixture: Expired' ) ) ).toHaveLength( 1 );
+
+			// It renews by itself: the next date, a year on, and not expired.
+			wp( 'axle-license-tracker', 'set', ID.silent, '--auto-renew=yes' );
+			const next = seed.rows()[ ID.silent ];
+			expect( next.state ).not.toBe( 'expired' );
+			expect( next.renewal > day( 300 ) ).toBe( true );
+			await page.goto( SCREEN );
+			await expect( row( page, ID.silent ).locator( `time.axle-time[datetime^="${ next.renewal }"]` ) ).toBeVisible();
+		} finally {
+			wp( 'axle-license-tracker', 'set', ID.silent, '--renewal=', '--cycle=monthly', '--auto-renew=' );
+		}
 	} );
 
 	test( 'an ignored component stays listed but gets no reminders', async ( { page } ) => {
@@ -736,7 +793,7 @@ test.describe( 'Axle License Tracker', () => {
 			expect( wpEval( `echo get_post_type( ${ id } );` ) ).toBe( 'axle_license_record' );
 			expect( wpEval( `echo get_post_meta( ${ id }, "_axle_license_owner", true );` ) ).toBe( 'Old owner' );
 			expect( wpEval( `echo metadata_exists( "post", ${ id }, "_alc_owner" ) ? "old" : "none";` ) ).toBe( 'none' );
-			expect( wp( 'option', 'get', 'axle_license_tracker_db_version' ) ).toBe( '1' );
+			expect( wp( 'option', 'get', 'axle_license_tracker_db_version' ) ).toBe( '2' );
 		} finally {
 			wpEval( `wp_delete_post( ${ id }, true );` );
 		}

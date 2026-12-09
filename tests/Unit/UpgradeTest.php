@@ -34,6 +34,7 @@ final class UpgradeTest extends TestCase {
 		parent::setUp();
 		$this->saved_wpdb = $GLOBALS['wpdb'] ?? null;
 		$this->cleaned    = array();
+		Functions\when( 'is_multisite' )->justReturn( false );
 		Functions\when( 'clean_post_cache' )->alias(
 			function ( $id ) {
 				$this->cleaned[] = (int) $id;
@@ -214,5 +215,43 @@ final class UpgradeTest extends TestCase {
 	public function test_the_new_names_are_long_enough_for_wordpress(): void {
 		$this->assertLessThanOrEqual( 20, strlen( Licenses::POST_TYPE ), 'Post type names are at most 20 characters.' );
 		$this->assertStringStartsWith( 'axle_license_', Licenses::POST_TYPE );
+	}
+	public function test_every_site_of_a_network_gets_the_reporter_role_once(): void {
+		$GLOBALS['wpdb'] = $this->wpdb( array(), array() );
+		Functions\when( 'is_multisite' )->justReturn( true );
+		$roles = array();
+		Functions\when( 'get_role' )->alias(
+			static function ( $role ) use ( &$roles ) {
+				return $roles[ $role ] ?? null;
+			}
+		);
+		Functions\expect( 'add_role' )->once()->andReturnUsing(
+			static function ( $role ) use ( &$roles ) {
+				$roles[ $role ] = (object) array( 'name' => $role );
+				return $roles[ $role ];
+			}
+		);
+
+		// A subsite of a network-activated plugin, on its first load or after this update.
+		$this->options[ Upgrade::VERSION_OPTION ] = 1;
+		Upgrade::maybe_run();
+		$this->assertArrayHasKey( 'axle_license_reporter', $roles );
+		$this->assertSame( Upgrade::VERSION, $this->options[ Upgrade::VERSION_OPTION ] );
+
+		// Done once: a role an admin removes later stays removed.
+		$roles = array();
+		Upgrade::maybe_run();
+		$this->assertSame( array(), $roles );
+	}
+
+	public function test_a_new_site_in_a_network_where_the_plugin_is_network_active_gets_the_role(): void {
+		Functions\when( 'plugin_basename' )->justReturn( 'axle-license-tracker/axle-license-tracker.php' );
+		Functions\when( 'get_site_option' )->justReturn( array( 'axle-license-tracker/axle-license-tracker.php' => time() ) );
+		Functions\expect( 'switch_to_blog' )->once()->with( 12 );
+		Functions\expect( 'restore_current_blog' )->once();
+		Functions\when( 'get_role' )->justReturn( null );
+		Functions\expect( 'add_role' )->once();
+
+		\AryanX\Axle\LicenseTracker\Lifecycle::initialize_site( (object) array( 'blog_id' => 12 ) );
 	}
 }

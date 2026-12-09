@@ -93,7 +93,7 @@ class Export {
 			',',
 			array_map(
 				static function ( string $cell ): string {
-					if ( '' !== $cell && in_array( $cell[0], array( '=', '+', '-', '@' ), true ) && ! is_numeric( $cell ) ) {
+					if ( '' !== $cell && in_array( $cell[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) && ! is_numeric( $cell ) ) {
 						$cell = "'" . $cell;
 					}
 					return '"' . str_replace( '"', '""', $cell ) . '"';

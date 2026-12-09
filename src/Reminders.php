@@ -106,7 +106,6 @@ class Reminders implements Service {
 	 */
 	public function run( bool $dry_run ): array {
 		$planned = array();
-		$days    = $this->tracker->reminder_days();
 		$alerts  = (bool) $this->settings->get( 'alerts' );
 
 		foreach ( $this->tracker->tracked() as $id => $row ) {
@@ -115,6 +114,7 @@ class Reminders implements Service {
 			}
 
 			// Renewal reminders: the tightest reminder day the date is within, once.
+			$days = $this->tracker->reminder_days( (string) $row['cycle'] );
 			if ( null !== $row['days_left'] && $row['days_left'] >= 0 && 'lifetime' !== $row['cycle'] ) {
 				$due = null;
 				foreach ( $days as $threshold ) {
@@ -147,28 +147,9 @@ class Reminders implements Service {
 				}
 			}
 
-			// Alerts: newly expired, blocked or at risk. Cleared when the state changes.
+			// Alerts: newly expired, blocked, at risk or with a new vulnerability flag, once per incident.
 			if ( $alerts ) {
-				$conditions = array();
-				if ( 'expired' === $row['state'] ) {
-					$conditions[] = 'expired';
-				}
-				if ( in_array( $row['risk'], array( 'blocked', 'at-risk' ), true ) ) {
-					$conditions[] = $row['risk'];
-				}
-				$alerted = $this->licenses->meta( $id, '_axle_license_alerts_sent', array() );
-				$alerted = is_array( $alerted ) ? $alerted : array();
-				foreach ( $conditions as $condition ) {
-					if ( in_array( $condition, $alerted, true ) ) {
-						continue;
-					}
-					$planned[] = $this->message( $row, 'alert', $condition );
-					if ( ! $dry_run ) {
-						$alerted[] = $condition;
-						$this->deliver( end( $planned ), $row );
-						$this->licenses->set_meta( $id, '_axle_license_alerts_sent', array_values( array_unique( $alerted ) ) );
-					}
-				}
+				$planned = array_merge( $planned, $this->alerts( (string) $id, $row, $dry_run ) );
 			}
 		}
 
@@ -181,15 +162,75 @@ class Reminders implements Service {
 	}
 
 	/**
-	 * Recipients for a row: the site admin email, the extra recipients in
-	 * settings and the row's owner email, filtered.
+	 * The alerts due for one row.
+	 *
+	 * Each problem is a condition: expired, blocked, at-risk, and one per
+	 * vulnerability flag. A condition alerts once while it lasts. When it ends
+	 * it is forgotten, so the next time it comes back is a new incident.
+	 *
+	 * @param string $id      Component id.
+	 * @param array  $row     Component row.
+	 * @param bool   $dry_run Only list what would be sent.
+	 * @return array[] Messages.
+	 */
+	private function alerts( string $id, array $row, bool $dry_run ): array {
+		$conditions = array();
+		if ( 'expired' === $row['state'] ) {
+			$conditions[] = 'expired';
+		}
+		if ( in_array( $row['risk'], array( 'blocked', 'at-risk' ), true ) ) {
+			$conditions[] = $row['risk'];
+		}
+		$flags = array();
+		foreach ( (array) ( $row['risk_flags'] ?? array() ) as $flag ) {
+			$flags[ 'flag:' . md5( (string) $flag ) ] = (string) $flag;
+		}
+
+		$stored  = $this->licenses->meta( $id, '_axle_license_alerts_sent', array() );
+		$stored  = is_array( $stored ) ? array_values( array_map( 'strval', $stored ) ) : array();
+		$alerted = array_values( array_intersect( $stored, array_merge( $conditions, array_keys( $flags ) ) ) );
+		if ( ! $dry_run && $alerted !== $stored ) {
+			$this->licenses->set_meta( $id, '_axle_license_alerts_sent', $alerted ? $alerted : null );
+		}
+
+		$planned = array();
+		$send    = function ( array $message, array $keys ) use ( $id, $row, $dry_run, &$alerted, &$planned ): void {
+			$planned[] = $message;
+			if ( $dry_run ) {
+				return;
+			}
+			$alerted = array_values( array_unique( array_merge( $alerted, $keys ) ) );
+			$this->deliver( $message, $row );
+			$this->licenses->set_meta( $id, '_axle_license_alerts_sent', $alerted );
+		};
+
+		foreach ( $conditions as $condition ) {
+			if ( in_array( $condition, $alerted, true ) ) {
+				continue;
+			}
+			// A blocked or at-risk alert lists every signal, flags included.
+			$send( $this->message( $row, 'alert', $condition ), 'expired' === $condition ? array( $condition ) : array_merge( array( $condition ), array_keys( $flags ) ) );
+		}
+
+		$new = array_diff_key( $flags, array_flip( $alerted ) );
+		if ( $new ) {
+			$send( $this->message( $row, 'alert', 'flagged', array_values( $new ) ), array_keys( $new ) );
+		}
+
+		return $planned;
+	}
+
+	/**
+	 * Recipients for a row: the site admin email unless turned off, the extra
+	 * recipients in settings and the row's owner email, filtered.
 	 *
 	 * @param array|null $row  Component row, null for the digest.
 	 * @param string     $kind renewal, alert or digest.
 	 * @return string[]
 	 */
 	public function recipients( ?array $row, string $kind ): array {
-		$list = array_merge( array( (string) get_option( 'admin_email' ) ), (array) $this->settings->get( 'recipients' ) );
+		$list = $this->settings->get( 'send_admin' ) ? array( (string) get_option( 'admin_email' ) ) : array();
+		$list = array_merge( $list, (array) $this->settings->get( 'recipients' ) );
 		if ( $row && '' !== $row['owner_email'] ) {
 			$list[] = $row['owner_email'];
 		}
@@ -224,9 +265,10 @@ class Reminders implements Service {
 	 * @param array      $row       Component row.
 	 * @param string     $kind      renewal or alert.
 	 * @param int|string $threshold Reminder day, or the alert condition.
+	 * @param string[]   $flags     For a `flagged` alert: the new vulnerability flags.
 	 * @return array
 	 */
-	private function message( array $row, string $kind, $threshold ): array {
+	private function message( array $row, string $kind, $threshold, array $flags = array() ): array {
 		$site   = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
 		$link   = admin_url( 'plugins.php?page=' . Admin\Page::SLUG . '&edit=' . rawurlencode( $row['id'] ) );
 		$action = false;
@@ -261,6 +303,19 @@ class Reminders implements Service {
 			if ( '' !== $row['auto_renew'] ) {
 				$lines[] = 'yes' === $row['auto_renew'] ? __( 'Auto-renew is on.', 'axle-license-tracker' ) : __( 'Auto-renew is off. Renew it by hand or it lapses.', 'axle-license-tracker' );
 			}
+		} elseif ( 'flagged' === $threshold ) {
+			$subject = sprintf(
+				/* translators: 1: site name, 2: plugin or theme name, 3: what happened. */
+				__( '[%1$s] %2$s: %3$s', 'axle-license-tracker' ),
+				$site,
+				$row['name'],
+				__( 'New vulnerability flag', 'axle-license-tracker' )
+			);
+			$lines = array_merge(
+				/* translators: %s: plugin or theme name. */
+				array( sprintf( _n( '%s has a new vulnerability flag:', '%s has new vulnerability flags:', count( $flags ), 'axle-license-tracker' ), $row['name'] ) ),
+				$flags
+			);
 		} else {
 			$labels  = array(
 				/* translators: %s: plugin or theme name. */
@@ -277,7 +332,7 @@ class Reminders implements Service {
 				$row['name'],
 				'expired' === $threshold ? Messages::get( 'state_expired' ) : Messages::get( 'risk_' . $threshold )
 			);
-			$lines = array_merge( array( sprintf( $labels[ $threshold ] ?? '%s', $row['name'] ) ), $row['risk_signals'] );
+			$lines = array_merge( array( sprintf( $labels[ $threshold ] ?? '%s', $row['name'] ) ), 'expired' === $threshold && '' !== $row['state_note'] ? array( $row['state_note'] ) : array(), $row['risk_signals'] );
 		}
 
 		if ( '' !== $row['owner'] ) {
@@ -297,7 +352,7 @@ class Reminders implements Service {
 		 *
 		 * @param array      $email     subject and body.
 		 * @param array      $row       Component row.
-		 * @param int|string $threshold Reminder day, or expired, blocked or at-risk for an alert.
+		 * @param int|string $threshold Reminder day, or expired, blocked, at-risk or flagged (a new vulnerability flag) for an alert.
 		 * @param string     $kind      renewal or alert.
 		 */
 		$filtered = (array) apply_filters( 'axle_license_tracker_reminder_email', $email, $row, $threshold, $kind );
@@ -396,17 +451,16 @@ class Reminders implements Service {
 		if ( ! $message['recipients'] ) {
 			return;
 		}
-		if ( ! empty( $message['row'] ) ) {
-			// Each person gets the link they can use: Update Rehearsal, a plain update link, or none.
-			foreach ( $message['recipients'] as $recipient ) {
-				$link = UpdateLinks::for_email( $message['row'], $recipient );
-				$body = $message['body'] . ( $link ? "\n\n" . $link['label'] . ': ' . $link['url'] : '' );
-				// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One email per person for a license that needs an update decision.
-				wp_mail( $recipient, $message['subject'], $body );
+		// One email per person, so nobody sees who else gets it.
+		foreach ( $message['recipients'] as $recipient ) {
+			$body = $message['body'];
+			if ( ! empty( $message['row'] ) ) {
+				// Each person gets the link they can use: Update Rehearsal, a plain update link, or none.
+				$link  = UpdateLinks::for_email( $message['row'], $recipient );
+				$body .= $link ? "\n\n" . $link['label'] . ': ' . $link['url'] : '';
 			}
-		} else {
-			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One email per license and reminder day, to the site's own people.
-			wp_mail( $message['recipients'], $message['subject'], $message['body'] );
+			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One email per person for each license and reminder day, to the site's own people.
+			wp_mail( $recipient, $message['subject'], $body );
 		}
 
 		/**

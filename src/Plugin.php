@@ -174,7 +174,7 @@ final class Plugin {
 			$registry,
 			$vendors,
 			$this->licenses,
-			new Bundles(),
+			new Bundles( $this->store ),
 			$this->settings
 		);
 		$this->report    = new Report( $this->tracker );
@@ -243,6 +243,9 @@ final class Plugin {
 		foreach ( $services as $service ) {
 			$service->register();
 		}
+
+		// A new site of a network gets the License reporter role when the plugin is network-active.
+		add_action( 'wp_initialize_site', array( Lifecycle::class, 'initialize_site' ), 200 );
 
 		// A new plugin or a new version gets its fingerprint scan in the background.
 		add_action( 'upgrader_process_complete', array( $this->scanner, 'schedule' ) );
