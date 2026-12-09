@@ -532,7 +532,11 @@ class Page implements Service {
 			return;
 		}
 
-		echo '<section class="axle-card axle-license-steps" aria-labelledby="axle-license-steps-title"><h2 class="axle-card__title" id="axle-license-steps-title">' . esc_html__( 'Get started', 'axle-license-tracker' ) . '</h2><ol class="axle-steps">';
+		echo '<section class="axle-card axle-card--dismissible axle-license-steps" aria-labelledby="axle-license-steps-title"><h2 class="axle-card__title" id="axle-license-steps-title">' . esc_html__( 'Get started', 'axle-license-tracker' ) . '</h2>';
+		printf( '<form method="post" action="%s" class="axle-license-steps-dismiss"><input type="hidden" name="action" value="axle_license_tracker_dismiss_steps">', esc_url( Parts::post_url() ) );
+		Parts::nonce( 'axle_license_tracker_dismiss_steps' );
+		AxleUi::dismiss_button();
+		echo '</form><ol class="axle-steps">';
 		foreach ( $steps as $step ) {
 			printf( '<li class="axle-step"><div class="axle-step__body"><strong class="axle-step__title">%1$s</strong><p>%2$s</p></div>', esc_html( $step[0] ), esc_html( $step[1] ) );
 			if ( $step[2] ) {
@@ -542,10 +546,7 @@ class Page implements Service {
 			}
 			echo '</li>';
 		}
-		echo '</ol>';
-		printf( '<form method="post" action="%s" class="axle-license-steps-dismiss"><input type="hidden" name="action" value="axle_license_tracker_dismiss_steps">', esc_url( Parts::post_url() ) );
-		Parts::nonce( 'axle_license_tracker_dismiss_steps' );
-		printf( '<button type="submit" class="button-link">%s</button></form></section>', esc_html__( 'Dismiss this card', 'axle-license-tracker' ) );
+		echo '</ol></section>';
 	}
 
 	/**
@@ -652,7 +653,8 @@ class Page implements Service {
 			}
 			echo '</select>';
 		}
-		echo '<span class="axle-toolbar__end"><button type="submit" class="button">' . esc_html__( 'Filter', 'axle-license-tracker' ) . '</button></span></form>';
+		// The Filter button follows the selects, as in core's tablenav.
+		echo '<button type="submit" class="button">' . esc_html__( 'Filter', 'axle-license-tracker' ) . '</button></form>';
 	}
 
 	/**
@@ -678,8 +680,10 @@ class Page implements Service {
 	 */
 	private function render_row( array $row ): void {
 		$recheck = wp_nonce_url( add_query_arg( 'action', 'axle_license_tracker_recheck', admin_url( 'admin-post.php' ) ), 'axle_license_tracker_recheck' );
+		// The keys are the data-action names the axleLicenseTracker.rowActions filter sees; the
+		// span classes are prefixed, so none is one of core's ("edit", "delete", "filter").
 		$actions = array(
-			'edit'    => array( __( 'Edit details', 'axle-license-tracker' ), self::url( array( 'edit' => $row['id'] ) ) ),
+			'edit'    => array( __( 'Edit details', 'axle-license-tracker' ), self::url( array( 'edit' => $row['id'] ) ) ), // axle: key is not a class.
 			'recheck' => array( __( 'Check again', 'axle-license-tracker' ), $recheck ),
 			'ignore'  => array( $row['ignored'] ? __( 'Stop ignoring', 'axle-license-tracker' ) : __( 'Ignore', 'axle-license-tracker' ), self::url( array( 'edit' => $row['id'] ) ) . '#axle-license-ignore' ),
 		);
@@ -728,7 +732,7 @@ class Page implements Service {
 			}
 			$first = false;
 			printf(
-				'<span class="%1$s"><a href="%2$s" data-action="%1$s"%4$s>%3$s<span class="screen-reader-text"> %5$s</span></a></span>',
+				'<span class="axle-license-action-%1$s"><a href="%2$s" data-action="%1$s"%4$s>%3$s<span class="screen-reader-text"> %5$s</span></a></span>',
 				esc_attr( $key ),
 				esc_url( $action[1] ),
 				esc_html( $action[0] ),
