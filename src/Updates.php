@@ -130,6 +130,18 @@ class Updates implements Service {
 	}
 
 	/**
+	 * When WordPress last checked for updates.
+	 *
+	 * @param string $kind plugin or theme.
+	 * @return int Unix time, 0 for never.
+	 */
+	public function last_checked( string $kind ): int {
+		$transient = get_site_transient( 'theme' === $kind ? 'update_themes' : 'update_plugins' );
+
+		return is_object( $transient ) && ! empty( $transient->last_checked ) ? (int) $transient->last_checked : 0;
+	}
+
+	/**
 	 * Whether WordPress.org has answered an update check: the stored update data
 	 * holds at least one of its entries. Only then does a missing entry mean a
 	 * component is not on WordPress.org.

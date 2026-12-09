@@ -48,6 +48,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 * The 14, 7 and 1 day reminders say when an update can be downloaded now and will not be after the renewal date: "rehearse it, then update".
 * When a license goes from expired to valid and the site is behind, a notice on Plugins > Licenses and an email say "Renewed. Rehearse the jump from 2.6 to 2.9 first". The link opens Update Rehearsal when it is active and you can use it, and a plain update link otherwise. People who cannot update plugins get no link.
 * On Plugins and Themes, an update with no download says why: "Blocked: the Elementor Pro license expired on 3 October." People who manage licenses also see a Renew link and the owner.
+* Renewed it? **Mark as renewed** moves a renewal date you entered on by one cycle, with Undo. Two days later, if the site still sees the license as expired or the update as blocked, Plugins > Licenses and one email say so, say why (the vendor's stored status is from before the renewal, WordPress has not checked for updates since, or the key on the site is not the one you renewed) and link to the vendor screen that checks it again.
 * Nothing here asks a vendor anything. It reads the update data WordPress already has and the stored license state.
 
 **Subscribe your calendar:**
@@ -82,7 +83,7 @@ The plugin never stores, shows, sends or logs a license key. It reads a vendor's
 * `wp axle-license-tracker scan` checks again and exits with 1 when a license is expired or an update is blocked or at risk, for monitoring.
 * `wp axle-license-tracker expiring [--days=30]`, `show <component>`, `export [--format=csv|json]`.
 * `wp axle-license-tracker set <component> --renewal=2027-03-01 --cost=59 --currency=USD --cycle=yearly --owner="Client"` adds details.
-* `wp axle-license-tracker ignore <component> [--note=] [--undo]` and `remind [--dry-run]`.
+* `wp axle-license-tracker ignore <component> [--note=] [--undo]`, `renewed <component> [--undo]` and `remind [--dry-run]`.
 * `wp axle-license-tracker costs [--months=12] [--sites] [--format=csv]` for what the next months cost.
 * `wp axle-license-tracker hub add|list|remove|sync|licenses|enable|disable` for the hub, and `feed status|enable|disable|regenerate` for the calendar feed.
 
@@ -142,6 +143,10 @@ Yes, per site. Plugins are network-wide on multisite, so every site lists the sa
 
 The update data WordPress holds has a download link for the newer version today, and the stored license state says it works. After the license ends most vendors stop serving that link. The plugin never asks the vendor, so treat the line as a prompt to take the update now, after rehearsing it.
 
+= We renewed, but the site still says expired. Why? =
+
+Vendors keep the license status they last read, often for 12 hours or a day, and WordPress checks for updates twice a day. Use Mark as renewed on the license. If the site still has the old status two days later, the Licenses screen says which of these it is and links to the vendor's own screen that reads the license again. The plugin never asks the vendor itself.
+
 = Who sees the Update Rehearsal link? =
 
 Only people who can use Update Rehearsal on the main site, when it is active. Others who can update plugins get a plain update link, and everyone else gets none.
@@ -157,6 +162,7 @@ No. The code scan reads at most 3 folders deep and 512 KB per file, runs 5 plugi
 3. The License column on the Plugins screen.
 4. The dashboard widget: what needs a look and the next renewals.
 5. Plugins > Licenses after a renewal: a notice to rehearse the jump before updating.
+6. Renewed, but the site did not notice: why, and the vendor screen that checks the license again.
 
 == Changelog ==
 

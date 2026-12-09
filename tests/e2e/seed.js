@@ -125,7 +125,7 @@ function seedDemo() {
 	const date = ( days ) => new Date( Date.now() + days * 86400000 ).toISOString().slice( 0, 10 );
 	wp( 'axle-license-tracker', 'set', 'plugin:alc-edd-fixture/alc-edd-fixture.php', `--renewal=${ date( 12 ) }`, '--cost=199', '--currency=USD', '--cycle=yearly', '--owner=Bean There', '--seats=3', '--auto-renew=no' );
 	wp( 'axle-license-tracker', 'set', 'plugin:alc-freemius-fixture/alc-freemius-fixture.php', '--cost=79', '--currency=EUR', '--cycle=yearly', '--owner=Agency' );
-	wp( 'axle-license-tracker', 'set', 'plugin:alc-blocked-fixture/alc-blocked-fixture.php', `--renewal=${ date( -3 ) }`, '--cost=12', '--currency=USD', '--cycle=monthly', '--owner=Bean There', '--purchase-source=gpl-club' );
+	wp( 'axle-license-tracker', 'set', 'plugin:alc-blocked-fixture/alc-blocked-fixture.php', `--renewal=${ date( -3 ) }`, '--cost=12', '--currency=USD', '--cycle=monthly', '--auto-renew=yes', '--owner=Bean There', '--purchase-source=gpl-club' );
 	wp( 'axle-license-tracker', 'set', 'plugin:alc-silent-fixture/alc-silent-fixture.php', `--renewal=${ date( 45 ) }`, '--cost=49', '--currency=USD', '--cycle=yearly', '--owner=Agency' );
 }
 
@@ -146,6 +146,17 @@ function seedRenewed() {
 	offerEddUpdate( true );
 	setEdd( 'valid' );
 	wp( 'axle-license-tracker', 'remind', '--dry-run' );
+}
+
+/** The EDD fixture was marked as renewed some days ago, and its vendor still has it expired. */
+function seedUnnoticed( daysAgo = 3 ) {
+	setEdd( 'expired' );
+	wp( 'axle-license-tracker', 'remind', '--dry-run' );
+	wp( 'axle-license-tracker', 'renewed', 'plugin:alc-edd-fixture/alc-edd-fixture.php' );
+	wpEval(
+		`$p = get_posts( array( "post_type" => "axle_license_record", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "meta_key" => "_axle_license_component", "meta_value" => "plugin:alc-edd-fixture/alc-edd-fixture.php" ) );
+		$r = get_post_meta( $p[0], "_axle_license_marked_renewed", true ); $r["at"] = time() - ${ Number( daysAgo ) } * DAY_IN_SECONDS; update_post_meta( $p[0], "_axle_license_marked_renewed", $r );`
+	);
 }
 
 /** Undoes seedRenewed. */
@@ -174,4 +185,4 @@ function removeSites() {
 	wpEval( 'foreach ( array_keys( (array) get_option( "axle_license_tracker_hub_sites", array() ) ) as $id ) { delete_option( "axle_license_tracker_hub_data_" . $id ); } delete_option( "axle_license_tracker_hub_sites" );' );
 }
 
-module.exports = { offerEddUpdate, seedRenewed, clearRenewed, failSite, removeSites, KEYS, PLUGINS, installFixtures, removeFixtures, resetData, setFreemius, setEdd, setLastSeen, rows, seedDemo };
+module.exports = { offerEddUpdate, seedRenewed, seedUnnoticed, clearRenewed, failSite, removeSites, KEYS, PLUGINS, installFixtures, removeFixtures, resetData, setFreemius, setEdd, setLastSeen, rows, seedDemo };

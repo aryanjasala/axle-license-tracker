@@ -76,6 +76,27 @@ Two moments where a license and an update meet. Neither asks a vendor anything: 
 - **Before the date.** The 14, 7 and 1 day reminders add "Gravity Forms 2.9.4 is available now and will not be after 23 November 2026: rehearse it, then update." when the update has a download link and the stored license state is not expired, invalid or missing. The 30 day reminder does not, because the date is still far away (`axle_license_tracker_last_chance_days`).
 - **After a renewal.** When a license changes from expired to valid and the installed version is behind the newest one the update data or the vendor's cache names, a notice on Plugins > Licenses and one email say "Renewed. Rehearse the jump from 2.6.1 to 2.9.4 first." The email goes out once per newest version (with the alerts setting). The notice shows on the plugin's own screen only. It can be dismissed (the close button and the Dismiss link both remember it) and goes away when the site is up to date.
 
+### Mark as renewed
+
+A row action on Plugins > Licenses, a button on Edit details, and `wp axle-license-tracker renewed <component> [--undo]`. It is offered for a yearly or monthly license whose renewal date entered by hand is within the reminder window or has passed, and for a license the site sees as expired, invalid or with an update blocked.
+
+- A renewal date entered by hand moves on by one cycle, counted from the date as entered (a monthly date on the 31st stays on the last day of shorter months). A detected date does not move.
+- The notice that follows has an Undo link. Undo puts the date back, unless it was changed since, and an Undo link from an earlier mark does nothing.
+- The mark is kept as `_axle_license_marked_renewed`: when, who, the date before and after, and the state at the time.
+
+### Renewed, but the site did not notice
+
+When a license was marked as renewed more than two days ago (`axle_license_tracker_unnoticed_days`) and the site still sees it as expired or invalid, or its update as blocked, the Licenses screen shows a warning notice (only there), the row says "Renewed, but the site has not noticed", the Plugins screen adds a link under the blocked update, and one alert email goes out. The notice can be dismissed; when the site shows the renewal, the mark is closed.
+
+It says why, from what the site already holds, without asking the vendor:
+
+- The vendor stored the license status before the renewal and has not checked it since.
+- The vendor checked after the renewal and still says expired: the renewal may be on another key or account, with the last four characters of the key on the site.
+- The vendor does not store when it checked, so the status may be old.
+- For a blocked update: WordPress last checked for updates before the renewal (use Check again), or it checked since and the vendor still offers the update without a download.
+
+The fix names the vendor's own screen that reads the license again (Elementor's License screen, Gravity Forms settings, ACF Updates, the Freemius Account screen, WooCommerce My subscriptions, an EDD plugin's license screen), and the notice links to it.
+
 The link follows the person: with Update Rehearsal active, on the main site, and the person allowed to use it (its `update_rehearsal_capability`), it opens `tools.php?page=update-rehearsal&kind=update&plugin=<file>`. Otherwise people who can update plugins get a plain update link, and everyone else gets none. Emails are sent one per person for this reason; a recipient with no account gets the text and no link. Themes always get the plain link.
 
 On Plugins, the update row of a plugin with no download link says why: "Blocked: the Elementor Pro license expired on 3 October." People who manage licenses also see a Renew link (the account link, else the vendor's license page) and the owner. The Themes screen and the network themes screen say the same.
@@ -146,6 +167,8 @@ Off by default. On the Costs tab, "Turn on the calendar feed" makes a private li
 | `axle_license_tracker_report` | `( array $report, bool $full )` | The report before it is served or exported. `$full` is true for the admin's own export, with emails and notes |
 | `axle_license_tracker_vulnerability_flags` | `( string[] $flags, array $component )` | Vulnerability notes from a scanner you use. Any flag makes the component at risk |
 | `axle_license_tracker_messages` | `( array $messages )` | Labels and notices on the screens |
+| `axle_license_tracker_unnoticed_days` | `( int $days )` | Days after "Mark as renewed" before a site that still sees the license as lapsed counts as not noticed. Default 2, 0 to 30 |
+| `axle_license_tracker_unnoticed_help` | `( array $help, array $row, string $reason )` | Why the site did not notice a renewal and what to do: `why` and `fix`. Reason is `license` or `updates` |
 | `axle_license_tracker_hub_enabled` | `( bool $enabled )` | Whether this site acts as a hub. Default the setting, off |
 | `axle_license_tracker_hub_allow_private` | `( bool $allow, string $url )` | Allow http and loopback or private addresses for hub sites. Default false. For local testing only |
 | `axle_license_tracker_hub_max_sites` | `( int $limit )` | Sites a hub can hold. Default 100, 1 to 500 |

@@ -39,6 +39,7 @@ A typical client site runs 5 to 15 paid plugins and a paid theme, each with its 
 - **Renewals and costs**: renewal date, cost and currency (stored in minor units, never converted), billing cycle, owner, seats, account and invoice links. What you enter wins, and the list shows which values were set by hand
 - **Reminders**: 30, 14, 7 and 1 days before a renewal date, each sent once, in the site's date format, plus an email when a license expires or an update is blocked, and an optional monthly digest
 - **Updates around a renewal**: a 14, 7 or 1 day reminder says when an update can be downloaded now and will not be after the renewal date ("rehearse it, then update"). When a license goes from expired to valid and the site is behind, a notice on Plugins > Licenses and an email say "Renewed. Rehearse the jump from 2.6 to 2.9 first", linking to Update Rehearsal when it is active and the person can use it, and to a plain update link otherwise. The Plugins and Themes screens also say why an update is blocked, with the date, the account link and the owner
+- **Renewed, but the site did not notice**: "Mark as renewed" moves a renewal date you entered on by one cycle, with Undo. If two days later the site still sees the license as expired or the update as blocked, the Licenses screen and one email say why and link to the vendor screen that checks it again
 - **Everywhere you look**: a License column on Plugins, a dashboard widget with the next renewals, and a Site Health check that goes critical when an update is blocked
 - **Keys stay on the site**: never stored, shown, sent or logged. Only a fingerprint (a 12-character hash prefix and the last 4 characters) to spot one license used on several sites
 - **For agencies**: a read-only REST report and a License reporter role that can read it and nothing else. The report leaves out emails, paths and notes
@@ -88,6 +89,10 @@ Or open **Plugins > Licenses**.
   <tr>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="The License column on the Plugins screen"><br><sub>The License column on the Plugins screen</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-4.png" alt="The dashboard widget: what needs a look and the next renewals"><br><sub>The dashboard widget: what needs a look and the next renewals</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-5.png" alt="Plugins > Licenses after a renewal: a notice to rehearse the jump before updating"><br><sub>Plugins > Licenses after a renewal: a notice to rehearse the jump before updating</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-6.png" alt="Renewed, but the site did not notice: why, and the vendor screen that checks the license again"><br><sub>Renewed, but the site did not notice: why, and the vendor screen that checks the license again</sub></td>
   </tr>
 </table>
 

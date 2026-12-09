@@ -164,9 +164,10 @@ class Reminders implements Service {
 	/**
 	 * The alerts due for one row.
 	 *
-	 * Each problem is a condition: expired, blocked, at-risk, and one per
-	 * vulnerability flag. A condition alerts once while it lasts. When it ends
-	 * it is forgotten, so the next time it comes back is a new incident.
+	 * Each problem is a condition: expired, blocked, at-risk, a renewal the site
+	 * did not notice, and one per vulnerability flag. A condition alerts once
+	 * while it lasts. When it ends it is forgotten, so the next time it comes
+	 * back is a new incident.
 	 *
 	 * @param string $id      Component id.
 	 * @param array  $row     Component row.
@@ -180,6 +181,9 @@ class Reminders implements Service {
 		}
 		if ( in_array( $row['risk'], array( 'blocked', 'at-risk' ), true ) ) {
 			$conditions[] = $row['risk'];
+		}
+		if ( '' !== ( $row['unnoticed'] ?? '' ) && is_array( $row['marked'] ?? null ) ) {
+			$conditions[] = 'unnoticed:' . (int) $row['marked']['at'];
 		}
 		$flags = array();
 		foreach ( (array) ( $row['risk_flags'] ?? array() ) as $flag ) {
@@ -206,6 +210,10 @@ class Reminders implements Service {
 
 		foreach ( $conditions as $condition ) {
 			if ( in_array( $condition, $alerted, true ) ) {
+				continue;
+			}
+			if ( 0 === strpos( $condition, 'unnoticed:' ) ) {
+				$send( $this->message( $row, 'alert', 'unnoticed' ), array( $condition ) );
 				continue;
 			}
 			// A blocked or at-risk alert lists every signal, flags included.
@@ -303,6 +311,19 @@ class Reminders implements Service {
 			if ( '' !== $row['auto_renew'] ) {
 				$lines[] = 'yes' === $row['auto_renew'] ? __( 'Auto-renew is on.', 'axle-license-tracker' ) : __( 'Auto-renew is off. Renew it by hand or it lapses.', 'axle-license-tracker' );
 			}
+		} elseif ( 'unnoticed' === $threshold ) {
+			$subject = sprintf(
+				/* translators: 1: site name, 2: plugin or theme name, 3: what happened. */
+				__( '[%1$s] %2$s: %3$s', 'axle-license-tracker' ),
+				$site,
+				$row['name'],
+				__( 'renewed, but the site has not noticed', 'axle-license-tracker' )
+			);
+			$lines = array( MarkRenewed::headline( $row ), $row['unnoticed_why'], $row['unnoticed_fix'] );
+			if ( '' !== $row['license_url'] ) {
+				/* translators: %s: link to the vendor's license screen. */
+				$lines[] = sprintf( __( 'License screen: %s', 'axle-license-tracker' ), $row['license_url'] );
+			}
 		} elseif ( 'flagged' === $threshold ) {
 			$subject = sprintf(
 				/* translators: 1: site name, 2: plugin or theme name, 3: what happened. */
@@ -352,7 +373,7 @@ class Reminders implements Service {
 		 *
 		 * @param array      $email     subject and body.
 		 * @param array      $row       Component row.
-		 * @param int|string $threshold Reminder day, or expired, blocked, at-risk or flagged (a new vulnerability flag) for an alert.
+		 * @param int|string $threshold Reminder day, or expired, blocked, at-risk, flagged (a new vulnerability flag) or unnoticed (renewed, but the site still sees it lapsed) for an alert.
 		 * @param string     $kind      renewal or alert.
 		 */
 		$filtered = (array) apply_filters( 'axle_license_tracker_reminder_email', $email, $row, $threshold, $kind );
