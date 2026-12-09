@@ -76,7 +76,7 @@ class Hub implements Service {
 	}
 
 	/**
-	 * The sites.
+	 * The sites added to the hub.
 	 *
 	 * @return Sites
 	 */

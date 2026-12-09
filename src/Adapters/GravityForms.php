@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 final class GravityForms extends Base {
 
 	/**
-	 * Id.
+	 * The adapter's unique id.
 	 *
 	 * @return string
 	 */
@@ -27,7 +27,7 @@ final class GravityForms extends Base {
 	}
 
 	/**
-	 * Label.
+	 * The vendor name people see.
 	 *
 	 * @return string
 	 */

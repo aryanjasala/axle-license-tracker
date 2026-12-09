@@ -22,7 +22,7 @@ final class ElementorPro extends Base {
 	private const CACHE_HOURS = 12;
 
 	/**
-	 * Id.
+	 * The adapter's unique id.
 	 *
 	 * @return string
 	 */
@@ -31,7 +31,7 @@ final class ElementorPro extends Base {
 	}
 
 	/**
-	 * Label.
+	 * The vendor name people see.
 	 *
 	 * @return string
 	 */
