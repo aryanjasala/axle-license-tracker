@@ -11,9 +11,10 @@ use AryanX\Axle\LicenseTracker\Capability;
 use AryanX\Axle\LicenseTracker\Details;
 use AryanX\Axle\LicenseTracker\Download;
 use AryanX\Axle\LicenseTracker\Export;
+use AryanX\Axle\LicenseTracker\Forecast;
 use AryanX\Axle\LicenseTracker\Format;
-use AryanX\Axle\LicenseTracker\MarkRenewed;
 use AryanX\Axle\LicenseTracker\Hub\Hub;
+use AryanX\Axle\LicenseTracker\MarkRenewed;
 use AryanX\Axle\LicenseTracker\Messages;
 use AryanX\Axle\LicenseTracker\Request;
 use AryanX\Axle\LicenseTracker\Service;
@@ -1130,7 +1131,7 @@ class Page implements Service {
 		}
 
 		if ( $row['can_mark'] ) {
-			$next = MarkRenewed::next_date( $row, \AryanX\Axle\LicenseTracker\Forecast::today() );
+			$next = MarkRenewed::next_date( $row, Forecast::today() );
 			echo '<p>' . esc_html(
 				'' !== $next
 					/* translators: 1: date before, 2: date after. */

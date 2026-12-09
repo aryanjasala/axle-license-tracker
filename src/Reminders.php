@@ -165,8 +165,9 @@ class Reminders implements Service {
 	 * The alerts due for one row.
 	 *
 	 * Each problem is a condition: expired, blocked, at-risk, a renewal the site
-	 * did not notice, and one per vulnerability flag. A condition alerts once while it lasts. When it ends
-	 * it is forgotten, so the next time it comes back is a new incident.
+	 * did not notice, and one per vulnerability flag. A condition alerts once
+	 * while it lasts. When it ends it is forgotten, so the next time it comes
+	 * back is a new incident.
 	 *
 	 * @param string $id      Component id.
 	 * @param array  $row     Component row.
