@@ -21,16 +21,16 @@
 	}
 
 	function formatCost( minor, currency, decimals ) {
-		var amount = minor / Math.pow( 10, decimals );
-		var config = window.axleLicenseTracker || {};
-		var text;
+		const amount = minor / Math.pow( 10, decimals );
+		const config = window.axleLicenseTracker || {};
+		let formatted;
 		try {
-			text = new Intl.NumberFormat( config.locale || undefined, { style: 'currency', currency: currency } ).format( amount );
-		} catch ( error ) {
-			text = amount.toFixed( decimals ) + ' ' + currency;
+			formatted = new Intl.NumberFormat( config.locale || undefined, { style: 'currency', currency } ).format( amount );
+		} catch {
+			formatted = amount.toFixed( decimals ) + ' ' + currency;
 		}
-		var h = hooks();
-		return h ? String( h.applyFilters( 'axleLicenseTracker.costFormat', text, minor, currency ) ) : text;
+		const h = hooks();
+		return h ? String( h.applyFilters( 'axleLicenseTracker.costFormat', formatted, minor, currency ) ) : formatted;
 	}
 
 	function costs() {
@@ -40,30 +40,30 @@
 	}
 
 	function rowActions() {
-		var h = hooks();
+		const h = hooks();
 		if ( ! h ) {
 			return;
 		}
 		document.querySelectorAll( '.axle-license-table tr[data-component]' ).forEach( function ( tr ) {
-			var box = tr.querySelector( '.axle-license-row-actions' );
+			const box = tr.querySelector( '.axle-license-row-actions' );
 			if ( ! box ) {
 				return;
 			}
-			var links = box.querySelectorAll( 'a[data-action]' );
-			var actions = Array.prototype.map.call( links, function ( link ) {
+			const links = box.querySelectorAll( 'a[data-action]' );
+			const actions = Array.prototype.map.call( links, function ( link ) {
 				return { key: link.getAttribute( 'data-action' ), label: link.firstChild ? link.firstChild.textContent : '', url: link.getAttribute( 'href' ), element: link };
 			} );
-			var row = {
+			const row = {
 				id: tr.getAttribute( 'data-component' ),
 				state: tr.getAttribute( 'data-state' ),
 				risk: tr.getAttribute( 'data-risk' ),
 				vendor: tr.getAttribute( 'data-vendor' ),
 			};
-			var filtered = h.applyFilters( 'axleLicenseTracker.rowActions', actions.slice(), row );
+			const filtered = h.applyFilters( 'axleLicenseTracker.rowActions', actions.slice(), row );
 			if ( ! Array.isArray( filtered ) ) {
 				return;
 			}
-			var same = filtered.length === actions.length && filtered.every( function ( action, index ) {
+			const same = filtered.length === actions.length && filtered.every( function ( action, index ) {
 				return action === actions[ index ];
 			} );
 			if ( same ) {
@@ -74,10 +74,10 @@
 				if ( ! action || ! action.url || ! action.label ) {
 					return;
 				}
-				var span = document.createElement( 'span' );
+				const span = document.createElement( 'span' );
 				// Prefixed: a bare key such as "edit" or "delete" would pick up core's styling.
 				span.className = 'axle-license-action-' + String( action.key || 'custom' );
-				var link = action.element || document.createElement( 'a' );
+				const link = action.element || document.createElement( 'a' );
 				if ( ! action.element ) {
 					link.setAttribute( 'href', action.url );
 					link.setAttribute( 'data-action', String( action.key || 'custom' ) );
@@ -93,15 +93,15 @@
 	}
 
 	function saved() {
-		var h = hooks();
-		var config = window.axleLicenseTracker || {};
+		const h = hooks();
+		const config = window.axleLicenseTracker || {};
 		if ( h && config.saved ) {
 			h.doAction( 'axleLicenseTracker.detailsSaved', config.saved.component, config.saved.fields );
 		}
 	}
 
 	function text( key, fallback ) {
-		var config = window.axleLicenseTracker || {};
+		const config = window.axleLicenseTracker || {};
 		return config.i18n && config.i18n[ key ] ? config.i18n[ key ] : fallback;
 	}
 
@@ -109,14 +109,14 @@
 		if ( ! message || ! window.wp || ! window.wp.a11y ) {
 			return;
 		}
-		var h = hooks();
-		var final = h ? String( h.applyFilters( 'axleLicenseTracker.announce', message, kind ) ) : message;
+		const h = hooks();
+		const final = h ? String( h.applyFilters( 'axleLicenseTracker.announce', message, kind ) ) : message;
 		window.wp.a11y.speak( final, 'assertive' );
 	}
 
 	/** Reads the notice that says what just happened. */
 	function notices() {
-		var notice = document.querySelector( '.axle-license-notice' );
+		const notice = document.querySelector( '.axle-license-notice' );
 		if ( notice ) {
 			announce( notice.textContent.replace( /\s+/g, ' ' ).trim(), 'notice' );
 		}
@@ -127,10 +127,10 @@
 	 * the trigger hidden; here the step starts closed and opens on the trigger.
 	 */
 	function confirms() {
-		var h = hooks();
+		const h = hooks();
 		document.querySelectorAll( '.axle-license-confirm' ).forEach( function ( box ) {
-			var trigger = document.querySelector( '[data-axle-license-confirm="' + box.id + '"]' );
-			var cancel = box.querySelector( '[data-axle-license-confirm-cancel]' );
+			const trigger = document.querySelector( '[data-axle-license-confirm="' + box.id + '"]' );
+			const cancel = box.querySelector( '[data-axle-license-confirm-cancel]' );
 			if ( ! trigger || ! cancel ) {
 				return;
 			}
@@ -166,7 +166,7 @@
 	function busyForms() {
 		document.querySelectorAll( 'form[data-axle-license-busy]' ).forEach( function ( form ) {
 			form.addEventListener( 'submit', function () {
-				var spinner = form.querySelector( '.spinner' );
+				const spinner = form.querySelector( '.spinner' );
 				if ( spinner ) {
 					spinner.classList.add( 'is-active' );
 				}
@@ -185,7 +185,7 @@
 	/** Copy buttons for the calendar link. */
 	function copyButtons() {
 		document.querySelectorAll( '[data-axle-license-copy]' ).forEach( function ( button ) {
-			var field = document.getElementById( button.getAttribute( 'data-axle-license-copy' ) );
+			const field = document.getElementById( button.getAttribute( 'data-axle-license-copy' ) );
 			if ( ! field ) {
 				return;
 			}
@@ -193,7 +193,7 @@
 			button.addEventListener( 'click', function () {
 				field.focus();
 				field.select();
-				var done = function () {
+				const done = function () {
 					announce( text( 'copied', 'Link copied.' ), 'copied' );
 				};
 				if ( navigator.clipboard && navigator.clipboard.writeText ) {
