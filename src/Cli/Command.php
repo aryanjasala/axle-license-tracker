@@ -824,6 +824,10 @@ final class Command {
 			if ( 'cost' === $key && null !== $value ) {
 				$value = Details::from_minor( (int) $value, (string) ( $row['currency'] ?? '' ) );
 			}
+			if ( 'copy' === $key ) {
+				// Nested: the kind and where the key was first seen is enough for a table.
+				$value = is_array( $value ) ? trim( $value['kind'] . ' ' . $value['origin'] ) : '';
+			}
 			$flat[ $key ] = is_array( $value ) ? implode( '; ', array_map( 'strval', $value ) ) : ( is_bool( $value ) ? ( $value ? 'yes' : 'no' ) : $value );
 		}
 
