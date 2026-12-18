@@ -1,0 +1,517 @@
+<?php
+/**
+ * Whether a product is still used on the site, shown where its renewal is decided.
+ *
+ * @package AryanX\Axle\LicenseTracker
+ */
+
+namespace AryanX\Axle\LicenseTracker;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Three facts per product: whether it is active and since when (recorded as
+ * it is activated and deactivated), how many posts hold one of its shortcodes
+ * or blocks, and the renewal cost. "Let it lapse" ignores the license with a
+ * note, and can be undone.
+ *
+ * The shortcodes and blocks of a plugin are the ones registered by code in its
+ * own folder, read while it is active and kept with the record, so they are
+ * still known after it is turned off. Counting is one query per product, cached.
+ */
+class Usage implements Service {
+
+	public const ACTIVITY = '_axle_license_activity';
+	public const MAP      = '_axle_license_usage_map';
+	public const LAPSE    = 'axle_license_tracker_let_lapse';
+	public const UNLAPSE  = 'axle_license_tracker_unlapse';
+
+	/**
+	 * Rows.
+	 *
+	 * @var Tracker
+	 */
+	private Tracker $tracker;
+
+	/**
+	 * Per-component records.
+	 *
+	 * @var Licenses
+	 */
+	private Licenses $licenses;
+
+	/**
+	 * Sets up the service.
+	 *
+	 * @param Tracker  $tracker  Rows.
+	 * @param Licenses $licenses Per-component records.
+	 */
+	public function __construct( Tracker $tracker, Licenses $licenses ) {
+		$this->tracker  = $tracker;
+		$this->licenses = $licenses;
+	}
+
+	/**
+	 * Hooks.
+	 */
+	public function register(): void {
+		add_action( 'activated_plugin', array( $this, 'activated' ) );
+		add_action( 'deactivated_plugin', array( $this, 'deactivated' ) );
+		add_action( 'axle_license_tracker_detected', array( $this, 'detected' ) );
+		add_filter( 'axle_license_tracker_renewal_lines', array( $this, 'renewal_lines' ), 10, 2 );
+		add_action( 'axle_license_tracker_edit_cards', array( $this, 'card' ) );
+		add_action( 'admin_post_' . self::LAPSE, array( $this, 'handle_lapse' ) );
+		add_action( 'admin_post_' . self::UNLAPSE, array( $this, 'handle_unlapse' ) );
+	}
+
+	/**
+	 * A plugin was activated.
+	 *
+	 * @param string $file Plugin file.
+	 */
+	public function activated( $file ): void {
+		$this->note( 'plugin:' . (string) $file, true );
+	}
+
+	/**
+	 * A plugin was deactivated.
+	 *
+	 * @param string $file Plugin file.
+	 */
+	public function deactivated( $file ): void {
+		$this->note( 'plugin:' . (string) $file, false );
+	}
+
+	/**
+	 * After a detection run: record what the rows say, for what happened while the plugin was not watching.
+	 *
+	 * @param mixed $rows Rows.
+	 */
+	public function detected( $rows ): void {
+		foreach ( (array) $rows as $id => $row ) {
+			if ( is_array( $row ) && $row['tracked'] ) {
+				$this->note( (string) $id, (bool) $row['active'], true );
+			}
+		}
+	}
+
+	/**
+	 * Records that a component is active or not, when that is news.
+	 *
+	 * @param string $id     Component id.
+	 * @param bool   $active Active now.
+	 * @param bool   $create Create the record when missing.
+	 */
+	private function note( string $id, bool $active, bool $create = false ): void {
+		if ( ! $create && ! $this->licenses->find( $id ) ) {
+			return;
+		}
+		$known = self::activity( $this->licenses->meta( $id, self::ACTIVITY, array() ) );
+		if ( $known && $known['active'] === $active ) {
+			return;
+		}
+		$this->licenses->set_meta(
+			$id,
+			self::ACTIVITY,
+			array(
+				'active' => $active,
+				'since'  => time(),
+				// A first sighting is not a switch: the real date is not known.
+				'exact'  => (bool) $known,
+			)
+		);
+	}
+
+	/**
+	 * A stored activity record, cleaned.
+	 *
+	 * @param mixed $raw Meta value.
+	 * @return array{active: bool, since: int, exact: bool}|null
+	 */
+	public static function activity( $raw ): ?array {
+		if ( ! is_array( $raw ) || ! isset( $raw['since'] ) ) {
+			return null;
+		}
+
+		return array(
+			'active' => ! empty( $raw['active'] ),
+			'since'  => (int) $raw['since'],
+			'exact'  => ! empty( $raw['exact'] ),
+		);
+	}
+
+	/**
+	 * The shortcodes and blocks the code of a plugin registers, read from what is registered now.
+	 *
+	 * @param string $file Plugin file, such as folder/file.php.
+	 * @return array{shortcodes: string[], blocks: string[]}
+	 */
+	public static function owned( string $file ): array {
+		$dir    = false !== strpos( $file, '/' ) ? trailingslashit( wp_normalize_path( WP_PLUGIN_DIR . '/' . dirname( $file ) ) ) : '';
+		$result = array(
+			'shortcodes' => array(),
+			'blocks'     => array(),
+		);
+		if ( '' === $dir ) {
+			return $result;
+		}
+
+		global $shortcode_tags;
+		foreach ( is_array( $shortcode_tags ) ? $shortcode_tags : array() as $tag => $callback ) {
+			if ( self::is_inside( $callback, $dir ) ) {
+				$result['shortcodes'][] = (string) $tag;
+			}
+		}
+
+		if ( class_exists( 'WP_Block_Type_Registry' ) ) {
+			$slug = basename( dirname( $file ) );
+			foreach ( \WP_Block_Type_Registry::get_instance()->get_all_registered() as $name => $type ) {
+				if ( self::is_inside( $type->render_callback, $dir ) || 0 === strpos( (string) $name, $slug . '/' ) ) {
+					$result['blocks'][] = (string) $name;
+				}
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Whether the code of a callback is in a folder.
+	 *
+	 * @param mixed  $callback Callback.
+	 * @param string $dir      Folder, with a trailing slash.
+	 * @return bool
+	 */
+	private static function is_inside( $callback, string $dir ): bool {
+		try {
+			if ( is_array( $callback ) && 2 === count( $callback ) ) {
+				$reflection = new \ReflectionMethod( $callback[0], (string) $callback[1] );
+			} elseif ( is_object( $callback ) && ! ( $callback instanceof \Closure ) && method_exists( $callback, '__invoke' ) ) {
+				$reflection = new \ReflectionMethod( $callback, '__invoke' );
+			} elseif ( is_string( $callback ) && false !== strpos( $callback, '::' ) ) {
+				$reflection = new \ReflectionMethod( $callback );
+			} elseif ( is_string( $callback ) || $callback instanceof \Closure ) {
+				$reflection = new \ReflectionFunction( $callback );
+			} else {
+				return false;
+			}
+		} catch ( \ReflectionException $e ) {
+			return false;
+		}
+		$path = $reflection->getFileName();
+
+		return is_string( $path ) && 0 === strpos( wp_normalize_path( $path ), $dir );
+	}
+
+	/**
+	 * The search terms that find a plugin's shortcodes and blocks in post content.
+	 *
+	 * @param array{shortcodes: string[], blocks: string[]} $map Owned shortcodes and blocks.
+	 * @return string[] Text each post content is searched for.
+	 */
+	public static function needles( array $map ): array {
+		$needles = array();
+		foreach ( $map['shortcodes'] as $tag ) {
+			$needles[] = '[' . $tag;
+		}
+		foreach ( $map['blocks'] as $name ) {
+			$needles[] = '<!-- wp:' . $name;
+		}
+
+		/**
+		 * Filters the most search terms used to count a product's content. More products and terms cost one longer query.
+		 *
+		 * @param int $limit Default 20, from 1 to 100.
+		 */
+		$limit = max( 1, min( 100, (int) apply_filters( 'axle_license_tracker_usage_terms', 20 ) ) );
+
+		return array_slice( array_values( array_unique( $needles ) ), 0, $limit );
+	}
+
+	/**
+	 * The shortcodes and blocks of a component: read now when it is active, else the ones kept.
+	 *
+	 * @param array $row Row.
+	 * @return array{shortcodes: string[], blocks: string[], known: bool}
+	 */
+	public function map( array $row ): array {
+		$id     = (string) $row['id'];
+		$kept   = $this->licenses->meta( $id, self::MAP, array() );
+		$kept   = is_array( $kept ) ? $kept : array();
+		$result = array(
+			'shortcodes' => array_map( 'strval', (array) ( $kept['shortcodes'] ?? array() ) ),
+			'blocks'     => array_map( 'strval', (array) ( $kept['blocks'] ?? array() ) ),
+		);
+		$known  = isset( $kept['version'] );
+
+		if ( 'plugin' === $row['kind'] && $row['active'] ) {
+			$now = self::owned( (string) $row['file'] );
+			if ( ! $known || $now !== $result ) {
+				$this->licenses->set_meta(
+					$id,
+					self::MAP,
+					array(
+						'version'    => (string) $row['version'],
+						'shortcodes' => $now['shortcodes'],
+						'blocks'     => $now['blocks'],
+					)
+				);
+			}
+			$result = $now;
+			$known  = true;
+		}
+		$result['known'] = $known;
+
+		return $result;
+	}
+
+	/**
+	 * How many posts hold one of a product's shortcodes or blocks.
+	 *
+	 * @param string[] $needles Search terms.
+	 * @param string   $cache   Cache key: component and version.
+	 * @return int
+	 */
+	public static function count_posts( array $needles, string $cache ): int {
+		if ( ! $needles ) {
+			return 0;
+		}
+		$key    = 'axle_license_tracker_usage_' . md5( $cache . '|' . implode( '|', $needles ) );
+		$cached = get_transient( $key );
+		if ( is_numeric( $cached ) ) {
+			return (int) $cached;
+		}
+
+		global $wpdb;
+		$like   = array();
+		$values = array();
+		foreach ( $needles as $needle ) {
+			$like[]   = 'post_content LIKE %s';
+			$values[] = '%' . $wpdb->esc_like( $needle ) . '%';
+		}
+
+		/**
+		 * Filters the post statuses searched when counting a product's content.
+		 *
+		 * @param string[] $statuses Default publish, future and private.
+		 */
+		$statuses = array_values( array_filter( array_map( 'sanitize_key', (array) apply_filters( 'axle_license_tracker_usage_statuses', array( 'publish', 'future', 'private' ) ) ) ) );
+		$statuses = $statuses ? $statuses : array( 'publish' );
+
+		$status_sql = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+		// The placeholders are built from fixed text and counts; the values go through prepare().
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- One counted query, cached below.
+		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_status IN ({$status_sql}) AND post_type NOT IN ('revision', 'nav_menu_item', 'axle_license_record') AND (" . implode( ' OR ', $like ) . ')', array_merge( $statuses, $values ) ) );
+
+		/**
+		 * Filters how long a product's content count is kept, in seconds.
+		 *
+		 * @param int $seconds Default 12 hours.
+		 */
+		set_transient( $key, $count, max( 60, (int) apply_filters( 'axle_license_tracker_usage_cache', 12 * HOUR_IN_SECONDS ) ) );
+
+		return $count;
+	}
+
+	/**
+	 * What is known about a product's use.
+	 *
+	 * @param array $row Row.
+	 * @return array{active: bool, since: int, exact: bool, posts: int|null, shortcodes: int, blocks: int, verdict: string}
+	 *         verdict is in-use, quiet (active, nothing in content), unseen (active, its use cannot be seen in content) or inactive.
+	 */
+	public function summary( array $row ): array {
+		$id       = (string) $row['id'];
+		$activity = self::activity( $this->licenses->meta( $id, self::ACTIVITY, array() ) );
+		$map      = $this->map( $row );
+		$needles  = self::needles( $map );
+		$posts    = $map['known'] && $needles ? self::count_posts( $needles, $id . '@' . $row['version'] ) : null;
+
+		return self::verdict(
+			array(
+				'active'     => (bool) $row['active'],
+				'since'      => $activity ? $activity['since'] : 0,
+				'exact'      => $activity ? $activity['exact'] : false,
+				'posts'      => $posts,
+				'shortcodes' => count( $map['shortcodes'] ),
+				'blocks'     => count( $map['blocks'] ),
+			)
+		);
+	}
+
+	/**
+	 * Adds the verdict to the facts.
+	 *
+	 * @param array $facts active, since, exact, posts, shortcodes, blocks.
+	 * @return array
+	 */
+	public static function verdict( array $facts ): array {
+		if ( ! $facts['active'] ) {
+			$facts['verdict'] = 'inactive';
+		} elseif ( null === $facts['posts'] ) {
+			$facts['verdict'] = 'unseen';
+		} else {
+			$facts['verdict'] = $facts['posts'] > 0 ? 'in-use' : 'quiet';
+		}
+
+		return $facts;
+	}
+
+	/**
+	 * One sentence on whether a product is still used.
+	 *
+	 * @param array  $facts Result of summary().
+	 * @param string $name  Product name.
+	 * @return string
+	 */
+	public static function sentence( array $facts, string $name ): string {
+		$since = $facts['since'] ? Format::day( (int) $facts['since'] ) : '';
+		switch ( $facts['verdict'] ) {
+			case 'inactive':
+				return '' !== $since
+					/* translators: 1: plugin or theme name, 2: date. */
+					? sprintf( $facts['exact'] ? __( '%1$s has been switched off since %2$s.', 'axle-license-tracker' ) : __( '%1$s is switched off (first seen so on %2$s).', 'axle-license-tracker' ), $name, $since )
+					/* translators: %s: plugin or theme name. */
+					: sprintf( __( '%s is switched off.', 'axle-license-tracker' ), $name );
+			case 'in-use':
+				/* translators: 1: plugin or theme name, 2: number of posts. */
+				return sprintf( _n( '%1$s is active and %2$d post uses its shortcodes or blocks.', '%1$s is active and %2$d posts use its shortcodes or blocks.', (int) $facts['posts'], 'axle-license-tracker' ), $name, (int) $facts['posts'] );
+			case 'quiet':
+				/* translators: %s: plugin or theme name. */
+				return sprintf( __( '%s is active, but no post uses its shortcodes or blocks.', 'axle-license-tracker' ), $name );
+			default:
+				/* translators: %s: plugin or theme name. */
+				return sprintf( __( '%s is active. It has no shortcode or block, so its use cannot be seen in the content.', 'axle-license-tracker' ), $name );
+		}
+	}
+
+	/**
+	 * Adds the "still worth renewing" line to a renewal reminder.
+	 *
+	 * @param mixed $lines Lines of the email.
+	 * @param mixed $row   Row.
+	 * @return array
+	 */
+	public function renewal_lines( $lines, $row ): array {
+		$lines = (array) $lines;
+		if ( ! is_array( $row ) ) {
+			return $lines;
+		}
+		$lines[] = __( 'Still worth renewing?', 'axle-license-tracker' ) . ' ' . self::sentence( $this->summary( $row ), (string) $row['name'] );
+		if ( ! $row['ignored'] ) {
+			$lines[] = __( 'To let it lapse, open the license on this site and choose "Let it lapse". It can be undone.', 'axle-license-tracker' );
+		}
+
+		return $lines;
+	}
+
+	/**
+	 * Lets a license lapse on purpose: it is ignored, with a note.
+	 *
+	 * @param array $row     Row.
+	 * @param int   $user_id Who.
+	 */
+	public function lapse( array $row, int $user_id ): void {
+		$this->tracker->ignore(
+			(string) $row['id'],
+			true,
+			/* translators: %s: date. */
+			sprintf( __( 'Let it lapse (%s).', 'axle-license-tracker' ), Format::day( time() ) ),
+			$user_id
+		);
+
+		/**
+		 * Fires when a person lets a license lapse on purpose.
+		 *
+		 * @param array $row     Component row before it was ignored.
+		 * @param int   $user_id Who.
+		 */
+		do_action( 'axle_license_tracker_let_lapse', $row, $user_id );
+	}
+
+	/**
+	 * The URL of "Let it lapse" or its Undo.
+	 *
+	 * @param string $id   Component id.
+	 * @param bool   $undo Whether this is the Undo.
+	 * @return string Not escaped.
+	 */
+	public static function url( string $id, bool $undo = false ): string {
+		$action = $undo ? self::UNLAPSE : self::LAPSE;
+
+		return wp_nonce_url(
+			add_query_arg(
+				array(
+					'action'    => $action,
+					'component' => $id,
+				),
+				admin_url( 'admin-post.php' )
+			),
+			$action
+		);
+	}
+
+	/**
+	 * Handles "Let it lapse".
+	 */
+	public function handle_lapse(): void {
+		check_admin_referer( self::LAPSE );
+		Admin\Parts::require_capability();
+		$id  = isset( $_REQUEST['component'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['component'] ) ) : '';
+		$row = '' !== $id ? $this->tracker->row( $id ) : null;
+		if ( ! $row ) {
+			Admin\Parts::redirect( array(), 'error', Messages::get( 'not_found' ) );
+			return;
+		}
+		$this->lapse( $row, get_current_user_id() );
+		Admin\Parts::redirect(
+			array(),
+			'success',
+			/* translators: %s: plugin or theme name. */
+			sprintf( __( '%s will lapse: it is ignored, with no reminders and no place in the totals.', 'axle-license-tracker' ), $row['name'] ),
+			self::url( $id, true )
+		);
+	}
+
+	/**
+	 * Handles Undo of "Let it lapse".
+	 */
+	public function handle_unlapse(): void {
+		check_admin_referer( self::UNLAPSE );
+		Admin\Parts::require_capability();
+		$id  = isset( $_GET['component'] ) ? sanitize_text_field( wp_unslash( $_GET['component'] ) ) : '';
+		$row = '' !== $id ? $this->tracker->row( $id ) : null;
+		if ( ! $row ) {
+			Admin\Parts::redirect( array(), 'error', Messages::get( 'not_found' ) );
+			return;
+		}
+		$this->tracker->ignore( $id, false, '', get_current_user_id() );
+		/* translators: %s: plugin or theme name. */
+		Admin\Parts::redirect( array(), 'success', sprintf( __( '%s is tracked again.', 'axle-license-tracker' ), $row['name'] ) );
+	}
+
+	/**
+	 * The "Still worth renewing?" card of the edit screen.
+	 *
+	 * @param mixed $row Row.
+	 */
+	public function card( $row ): void {
+		if ( ! is_array( $row ) || ! $row['tracked'] ) {
+			return;
+		}
+		$facts = $this->summary( $row );
+		echo '<section class="axle-card axle-license-usage" aria-labelledby="axle-license-usage"><h2 class="axle-card__title" id="axle-license-usage">' . esc_html__( 'Still worth renewing?', 'axle-license-tracker' ) . '</h2>';
+		echo '<p>' . esc_html( self::sentence( $facts, (string) $row['name'] ) ) . '</p>';
+		if ( null !== $row['cost'] && '' !== $row['currency'] ) {
+			/* translators: 1: amount, 2: currency code. */
+			echo '<p>' . esc_html( sprintf( __( 'Renewal cost: %1$s %2$s.', 'axle-license-tracker' ), Details::from_minor( (int) $row['cost'], (string) $row['currency'] ), (string) $row['currency'] ) ) . '</p>';
+		}
+		if ( $row['ignored'] ) {
+			echo '<p class="description">' . esc_html__( 'This license is ignored: no reminders, not in the totals.', 'axle-license-tracker' ) . '</p></section>';
+			return;
+		}
+		echo '<p class="description">' . esc_html__( 'Usage is read from the content and from when the plugin was switched on or off. Settings changes are not tracked.', 'axle-license-tracker' ) . '</p>';
+		printf( '<p><a class="button" href="%1$s">%2$s</a></p>', esc_url( self::url( (string) $row['id'] ) ), esc_html__( 'Let it lapse', 'axle-license-tracker' ) );
+		echo '</section>';
+	}
+}
