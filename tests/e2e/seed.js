@@ -185,4 +185,35 @@ function removeSites() {
 	wpEval( 'foreach ( array_keys( (array) get_option( "axle_license_tracker_hub_sites", array() ) ) as $id ) { delete_option( "axle_license_tracker_hub_data_" . $id ); } delete_option( "axle_license_tracker_hub_sites" );' );
 }
 
-module.exports = { offerEddUpdate, seedRenewed, seedUnnoticed, clearRenewed, failSite, removeSites, KEYS, PLUGINS, installFixtures, removeFixtures, resetData, setFreemius, setEdd, setLastSeen, rows, seedDemo };
+/** Makes the EDD fixture's key look like it was first seen on another address, and gives it a key history and keeping turned on. */
+function seedCopy() {
+	try {
+		// Exits 1 while a fixture license is expired; the check itself ran.
+		wp( 'axle-license-tracker', 'scan' );
+	} catch ( error ) {
+		// Expected.
+	}
+	wpEval( `
+		$id   = "plugin:alc-edd-fixture/alc-edd-fixture.php";
+		$post = get_posts( array( "post_type" => "axle_license_record", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "meta_key" => "_axle_license_component", "meta_value" => $id ) );
+		if ( $post ) {
+			$fp = get_post_meta( $post[0], "_axle_license_key_fp", true );
+			update_post_meta( $post[0], "_axle_license_home", array( "fp" => $fp, "host" => "live.example.org", "at" => time() - DAY_IN_SECONDS ) );
+			update_post_meta( $post[0], "_axle_license_key_history", array( array( "at" => time() - 3600, "by" => 1, "via" => "user", "from" => "", "to" => $fp ) ) );
+			update_post_meta( $post[0], "_axle_license_keep", 1 );
+		}` );
+}
+
+/** Takes seedCopy() back. */
+function clearCopy() {
+	wpEval( `
+		$post = get_posts( array( "post_type" => "axle_license_record", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "meta_key" => "_axle_license_component", "meta_value" => "plugin:alc-edd-fixture/alc-edd-fixture.php" ) );
+		if ( $post ) {
+			foreach ( array( "_axle_license_home", "_axle_license_key_history", "_axle_license_keep", "_axle_license_activity", "_axle_license_usage_map" ) as $key ) {
+				delete_post_meta( $post[0], $key );
+			}
+		}
+		delete_option( "axle_license_tracker_home" );` );
+}
+
+module.exports = { seedCopy, clearCopy, offerEddUpdate, seedRenewed, seedUnnoticed, clearRenewed, failSite, removeSites, KEYS, PLUGINS, installFixtures, removeFixtures, resetData, setFreemius, setEdd, setLastSeen, rows, seedDemo };

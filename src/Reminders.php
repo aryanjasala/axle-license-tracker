@@ -311,6 +311,15 @@ class Reminders implements Service {
 			if ( '' !== $row['auto_renew'] ) {
 				$lines[] = 'yes' === $row['auto_renew'] ? __( 'Auto-renew is on.', 'axle-license-tracker' ) : __( 'Auto-renew is off. Renew it by hand or it lapses.', 'axle-license-tracker' );
 			}
+
+			/**
+			 * Filters the lines of a renewal reminder.
+			 *
+			 * @param string[] $lines     Lines, one per sentence.
+			 * @param array    $row       Component row.
+			 * @param int      $threshold Reminder day.
+			 */
+			$lines = array_map( 'strval', (array) apply_filters( 'axle_license_tracker_renewal_lines', $lines, $row, $threshold ) );
 		} elseif ( 'unnoticed' === $threshold ) {
 			$subject = sprintf(
 				/* translators: 1: site name, 2: plugin or theme name, 3: what happened. */

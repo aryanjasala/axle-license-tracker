@@ -127,6 +127,34 @@ final class Plugin {
 	private MarkRenewed $mark;
 
 	/**
+	 * Copies of the site.
+	 *
+	 * @var Copies
+	 */
+	private Copies $copies;
+
+	/**
+	 * Key changes.
+	 *
+	 * @var KeyHistory
+	 */
+	private KeyHistory $keys;
+
+	/**
+	 * Usage at renewal time.
+	 *
+	 * @var Usage
+	 */
+	private Usage $usage;
+
+	/**
+	 * Kept packages.
+	 *
+	 * @var Keeper
+	 */
+	private Keeper $keeper;
+
+	/**
 	 * The hub.
 	 *
 	 * @var Hub
@@ -189,6 +217,10 @@ final class Plugin {
 		$this->reminders = new Reminders( $this->tracker, $this->licenses, $this->settings, $this->store, $this->renewal );
 		$this->export    = new Export( $this->report );
 		$this->mark      = new MarkRenewed( $this->tracker, $this->licenses );
+		$this->copies    = new Copies( $this->tracker, $this->licenses );
+		$this->keys      = new KeyHistory( $this->tracker, $this->licenses );
+		$this->usage     = new Usage( $this->tracker, $this->licenses );
+		$this->keeper    = new Keeper( $this->tracker, $this->updates, $this->licenses, $this->renewal );
 		$sites           = new Sites();
 		$this->hub       = new Hub( $this->settings, $sites, new Remote( $sites ), $this->tracker );
 		$this->calendar  = new Calendar( $this->tracker, $this->hub );
@@ -210,6 +242,15 @@ final class Plugin {
 	 */
 	public function report(): Report {
 		return $this->report;
+	}
+
+	/**
+	 * The kept packages, for other plugins.
+	 *
+	 * @return Keeper
+	 */
+	public function keeper(): Keeper {
+		return $this->keeper;
 	}
 
 	/**
@@ -237,6 +278,10 @@ final class Plugin {
 			$this->reminders,
 			$this->renewal,
 			$this->mark,
+			$this->copies,
+			$this->keys,
+			$this->usage,
+			$this->keeper,
 			new Privacy( $this->licenses ),
 			$this->hub,
 			$this->calendar,
@@ -261,7 +306,7 @@ final class Plugin {
 		add_action( 'activated_plugin', array( $this->scanner, 'schedule' ) );
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'axle-license-tracker', new Command( $this->tracker, $this->details, $this->reminders, $this->export, $this->hub, $this->mark ) );
+			\WP_CLI::add_command( 'axle-license-tracker', new Command( $this->tracker, $this->details, $this->reminders, $this->export, $this->hub, $this->mark, $this->copies, $this->keys, $this->usage, $this->keeper ) );
 			\WP_CLI::add_command( 'axle-license-tracker hub', new HubCommand( $this->hub ) );
 			\WP_CLI::add_command( 'axle-license-tracker feed', new FeedCommand( $this->calendar ) );
 		}

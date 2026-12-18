@@ -10,11 +10,15 @@ namespace AryanX\Axle\LicenseTracker\Cli;
 use AryanX\Axle\LicenseTracker\Details;
 use AryanX\Axle\LicenseTracker\Export;
 use AryanX\Axle\LicenseTracker\Forecast;
+use AryanX\Axle\LicenseTracker\Copies;
 use AryanX\Axle\LicenseTracker\Hub\Hub;
+use AryanX\Axle\LicenseTracker\KeyHistory;
+use AryanX\Axle\LicenseTracker\Keeper;
 use AryanX\Axle\LicenseTracker\MarkRenewed;
 use AryanX\Axle\LicenseTracker\Reminders;
 use AryanX\Axle\LicenseTracker\Report;
 use AryanX\Axle\LicenseTracker\Tracker;
+use AryanX\Axle\LicenseTracker\Usage;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -71,6 +75,34 @@ final class Command {
 	private ?MarkRenewed $mark;
 
 	/**
+	 * Copies of the site.
+	 *
+	 * @var Copies|null
+	 */
+	private ?Copies $copies;
+
+	/**
+	 * Key changes.
+	 *
+	 * @var KeyHistory|null
+	 */
+	private ?KeyHistory $keys;
+
+	/**
+	 * Usage at renewal time.
+	 *
+	 * @var Usage|null
+	 */
+	private ?Usage $usage;
+
+	/**
+	 * Kept packages.
+	 *
+	 * @var Keeper|null
+	 */
+	private ?Keeper $keeper;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Tracker          $tracker   Rows.
@@ -79,14 +111,22 @@ final class Command {
 	 * @param Export           $export    Exports.
 	 * @param Hub              $hub       The hub.
 	 * @param MarkRenewed|null $mark      "Mark as renewed".
+	 * @param Copies|null      $copies    Copies of the site.
+	 * @param KeyHistory|null  $keys      Key changes.
+	 * @param Usage|null       $usage     Usage at renewal time.
+	 * @param Keeper|null      $keeper    Kept packages.
 	 */
-	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub, ?MarkRenewed $mark = null ) {
+	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub, ?MarkRenewed $mark = null, ?Copies $copies = null, ?KeyHistory $keys = null, ?Usage $usage = null, ?Keeper $keeper = null ) {
 		$this->tracker   = $tracker;
 		$this->details   = $details;
 		$this->reminders = $reminders;
 		$this->export    = $export;
 		$this->hub       = $hub;
 		$this->mark      = $mark;
+		$this->copies    = $copies;
+		$this->keys      = $keys;
+		$this->usage     = $usage;
+		$this->keeper    = $keeper;
 	}
 
 	/**
@@ -528,6 +568,211 @@ final class Command {
 	}
 
 	/**
+	 * Lists licenses that look like they are on a copy of the site, with each vendor's own fix.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--accept]
+	 * : Say this address is the site's real home: every key's record moves here.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json, yaml or count. Default table.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-license-tracker copies
+	 *     wp axle-license-tracker copies --accept
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function copies( $args, $assoc_args ): void {
+		unset( $args );
+		if ( ! $this->copies ) {
+			\WP_CLI::error( 'Not available.' );
+			return;
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'accept', false ) ) {
+			$moved = $this->copies->accept( 0 );
+			\WP_CLI::success( sprintf( '%1$s is the real address. %2$d key record(s) moved here.', Copies::host(), $moved ) );
+			return;
+		}
+		$this->tracker->flush();
+		$items = array();
+		foreach ( $this->copies->rows() as $row ) {
+			$items[] = array(
+				'component' => $row['id'],
+				'name'      => $row['name'],
+				'kind'      => $row['copy']['kind'],
+				'origin'    => $row['copy']['origin'],
+				'fix'       => implode( ' ', $row['copy']['steps'] ),
+			);
+		}
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		if ( 'table' === $format && ! $items ) {
+			\WP_CLI::success( 'No license looks like it is on a copy of the site.' );
+			return;
+		}
+		\WP_CLI\Utils\format_items( $format, $items, array( 'component', 'name', 'kind', 'origin', 'fix' ) );
+	}
+
+	/**
+	 * Shows who changed a license key, and when. Only fingerprints, never a key.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <component>
+	 * : Component id.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml. Default table.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-license-tracker keys plugin:elementor-pro/elementor-pro.php
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function keys( $args, $assoc_args ): void {
+		$row = $this->row( (string) $args[0] );
+		if ( ! $this->keys ) {
+			\WP_CLI::error( 'Not available.' );
+			return;
+		}
+		$items = array();
+		foreach ( array_reverse( $this->keys->history( $row['id'] ) ) as $entry ) {
+			$items[] = array(
+				'when'   => gmdate( 'c', $entry['at'] ),
+				'who'    => KeyHistory::who( $entry ),
+				'via'    => $entry['via'],
+				'change' => KeyHistory::change_text( $entry ),
+			);
+		}
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		if ( 'table' === $format && ! $items ) {
+			\WP_CLI::log( sprintf( 'No key change recorded for %s yet.', $row['name'] ) );
+			return;
+		}
+		\WP_CLI\Utils\format_items( $format, $items, array( 'when', 'who', 'via', 'change' ) );
+	}
+
+	/**
+	 * Says whether a product is still used, before its renewal.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <component>
+	 * : Component id.
+	 *
+	 * [--lapse]
+	 * : Let it lapse: ignore the license with a note.
+	 *
+	 * [--undo]
+	 * : Track it again after "--lapse".
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-license-tracker usage plugin:wp-rocket/wp-rocket.php
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function usage( $args, $assoc_args ): void {
+		$row = $this->row( (string) $args[0] );
+		if ( ! $this->usage ) {
+			\WP_CLI::error( 'Not available.' );
+			return;
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'lapse', false ) ) {
+			$this->usage->lapse( $row, get_current_user_id() );
+			\WP_CLI::success( sprintf( '%s will lapse: it is ignored. Undo with --undo.', $row['name'] ) );
+			return;
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'undo', false ) ) {
+			$this->tracker->ignore( $row['id'], false, '', get_current_user_id() );
+			\WP_CLI::success( sprintf( 'Tracking %s again.', $row['name'] ) );
+			return;
+		}
+		$facts = $this->usage->summary( $row );
+		\WP_CLI::log( Usage::sentence( $facts, $row['name'] ) );
+		\WP_CLI::log( sprintf( 'verdict: %1$s, posts: %2$s, shortcodes: %3$d, blocks: %4$d', $facts['verdict'], null === $facts['posts'] ? 'unknown' : (string) $facts['posts'], $facts['shortcodes'], $facts['blocks'] ) );
+	}
+
+	/**
+	 * Keeps the newest version a license can download, for after the license lapses.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <component>
+	 * : Component id of a plugin.
+	 *
+	 * [--on]
+	 * : Keep the newest version in the last days before the license ends.
+	 *
+	 * [--off]
+	 * : Stop keeping, and delete the saved package.
+	 *
+	 * [--now]
+	 * : Fetch the package now, whatever the date.
+	 *
+	 * [--install]
+	 * : Install the kept version over the installed one.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-license-tracker keep plugin:gravityforms/gravityforms.php --on
+	 *     wp axle-license-tracker keep plugin:gravityforms/gravityforms.php --install
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function keep( $args, $assoc_args ): void {
+		$row = $this->row( (string) $args[0] );
+		if ( ! $this->keeper ) {
+			\WP_CLI::error( 'Not available.' );
+			return;
+		}
+		if ( 'plugin' !== $row['kind'] ) {
+			\WP_CLI::error( 'Only plugins can be kept.' );
+			return;
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'off', false ) ) {
+			$this->keeper->set_enabled( $row['id'], false );
+			\WP_CLI::success( sprintf( 'Keeping is off for %s, and the saved package was deleted.', $row['name'] ) );
+			return;
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'on', false ) ) {
+			$this->keeper->set_enabled( $row['id'], true );
+			$row = $this->row( $row['id'] );
+			\WP_CLI::log( sprintf( 'Keeping is on for %s.', $row['name'] ) );
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'now', false ) ) {
+			$reason = $this->keeper->keep( $row );
+			if ( '' !== $reason ) {
+				\WP_CLI::error( Keeper::reason_text( $reason ) );
+				return;
+			}
+			\WP_CLI::success( 'The newest version is kept.' );
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'install', false ) ) {
+			$error = $this->keeper->install( $row );
+			if ( '' !== $error ) {
+				\WP_CLI::error( $error );
+				return;
+			}
+			\WP_CLI::success( 'The kept version is installed.' );
+			return;
+		}
+		$kept = $this->keeper->kept( $row['id'] );
+		\WP_CLI::log( $kept ? sprintf( 'Kept: version %1$s (%2$d bytes), saved %3$s.', $kept['version'], $kept['size'], gmdate( 'c', $kept['at'] ) ) : 'Nothing is kept yet.' );
+		$reason = $this->keeper->why_not( $row );
+		if ( '' !== $reason ) {
+			\WP_CLI::log( Keeper::reason_text( $reason ) );
+		}
+	}
+
+	/**
 	 * A row, or an error when the component is not installed.
 	 *
 	 * @param string $id Component id.
@@ -578,6 +823,10 @@ final class Command {
 		foreach ( $row as $key => $value ) {
 			if ( 'cost' === $key && null !== $value ) {
 				$value = Details::from_minor( (int) $value, (string) ( $row['currency'] ?? '' ) );
+			}
+			if ( 'copy' === $key ) {
+				// Nested: the kind and where the key was first seen is enough for a table.
+				$value = is_array( $value ) ? trim( $value['kind'] . ' ' . $value['origin'] ) : '';
 			}
 			$flat[ $key ] = is_array( $value ) ? implode( '; ', array_map( 'strval', $value ) ) : ( is_bool( $value ) ? ( $value ? 'yes' : 'no' ) : $value );
 		}

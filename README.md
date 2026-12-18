@@ -45,6 +45,10 @@ A typical client site runs 5 to 15 paid plugins and a paid theme, each with its 
 - For agencies: a read-only REST report and a License reporter role that can read it and nothing else. The report leaves out emails, paths and notes
 - A hub for every client site (off by default): add other sites by address and an application password, and one screen shows all their licenses, renewals and costs, which sites could not be reached and why, and the same license key on more sites than its plan allows. Passwords are encrypted, only https and public addresses are allowed, and the hub only ever reads
 - A year of costs and a calendar feed: what the next 12 months of renewals will cost per month, vendor and currency (never converted), with a CSV download, and a private .ics link for your calendar app with every renewal, its product, vendor and cost
+- Copies never take a seat: the address each key was first seen on is recorded. When the same key shows up on another address, or the site says it is staging, the screens say "Copy of example.com" with each vendor's own fix (Elementor Pro, WP Rocket, ACF PRO, Gravity Forms, any other). One click says the new address is the real one. A key is never touched
+- Whose key is this?: a change to a license key is recorded with who made it, when, and the fingerprints before and after, even a change the vendor's own screen made. A key set by a constant is noticed on the next check. On the hub, a key that one site alone uses, while the sites around it share another, is listed
+- Still worth renewing?: each renewal reminder and the edit screen say whether the product is active and since when, how many posts hold its shortcodes or blocks, and what it costs. "Let it lapse" ignores the license with a note, and can be undone
+- Keep the update the license paid for (opt in per plugin): in the last days before a license ends, the newest package the vendor's updater offers is checked and saved privately on the site. If the license lapses, that version can be downloaded or installed with core's upgrader
 - WP-CLI for everything (`scan` exits 1 for monitoring), CSV and JSON export, and privacy export and erase
 
 ## Install
@@ -72,6 +76,11 @@ wp axle-license-tracker set plugin:elementor-pro/elementor-pro.php --renewal=202
 wp axle-license-tracker expiring --days=30
 wp axle-license-tracker remind --dry-run
 
+wp axle-license-tracker copies
+wp axle-license-tracker keys plugin:elementor-pro/elementor-pro.php
+wp axle-license-tracker usage plugin:wp-rocket/wp-rocket.php
+wp axle-license-tracker keep plugin:gravityforms/gravityforms.php --on
+
 echo "abcd efgh ijkl mnop" | wp axle-license-tracker hub add https://client.example.com --username=reporter --password-stdin
 wp axle-license-tracker hub licenses --days=30
 wp axle-license-tracker costs --format=csv
@@ -83,8 +92,8 @@ Or open **Plugins > Licenses**.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="Plugins > Licenses: license state and age, update risk, renewal dates, costs per currency and owners"><br><sub>Plugins > Licenses: license state and age, update risk, renewal dates, costs per currency and owners</sub></td>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-2.png" alt="Editing the details detection cannot know, next to what was detected"><br><sub>Editing the details detection cannot know, next to what was detected</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="Plugins > Licenses: license state and age, update risk, renewal dates and costs. Type and owner sit under the name, and the actions show on hover"><br><sub>Plugins > Licenses: license state and age, update risk, renewal dates and costs. Type and owner sit under the name, and the actions show on hover</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-2.png" alt="Editing the details detection cannot know: renewal, cost, cycle and owner first, the rest under More details"><br><sub>Editing the details detection cannot know: renewal, cost, cycle and owner first, the rest under More details</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="The License column on the Plugins screen"><br><sub>The License column on the Plugins screen</sub></td>
@@ -100,7 +109,7 @@ Or open **Plugins > Licenses**.
 
 | Doc | What it covers |
 | --- | --- |
-| [Reference](docs/REFERENCE.md) | Detection layers, adapters, update risk, reminders, the hub, costs and the calendar feed, hooks, the adapter API, REST, WP-CLI, data and privacy |
+| [Reference](docs/REFERENCE.md) | Detection layers, adapters, update risk, reminders, the hub, costs and the calendar feed, copies of the site, key history, usage at renewal time, kept versions, hooks, the adapter API, REST, WP-CLI, data and privacy |
 | [Development](docs/DEVELOPMENT.md) | Local setup, commands and tests |
 | [Contributing](docs/CONTRIBUTING.md) | Pull requests, required checks and PR titles |
 | [Releasing](docs/RELEASING.md) | How merged pull requests become releases |
@@ -125,6 +134,10 @@ src/
 ├── Tracker.php          one row per component, and syncing
 ├── Upgrade.php          one-time moves of stored data
 ├── Licenses.php         axle_license_record records
+├── Copies.php           copies of the site, and each vendor's fix
+├── KeyHistory.php       who changed each license key
+├── Usage.php            is the product still used, and Let it lapse
+├── Keeper.php           the kept version a license paid for
 ├── Details.php          details entered by hand
 ├── Reminders.php        reminders, alerts and the digest
 ├── Report.php           the report, Export.php CSV and JSON
@@ -161,13 +174,13 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-leftovers/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Leftovers](https://github.com/aryanjasala/axle-leftovers) | Find what deleted plugins and themes left behind, see who owns it and why, and clean it up with undo |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-review/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Review](https://github.com/aryanjasala/axle-review) | Share drafts through private links, collect outside feedback as block Notes, and know when an approval is out of date |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-runtime-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Runtime Doctor](https://github.com/aryanjasala/axle-runtime-doctor) | Check OPcache coverage, the object cache, PHP support and limits, cron and more, with the fix for your host |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-smoke-test/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Smoke Test](https://github.com/aryanjasala/axle-smoke-test) | Check key pages after every update or deploy, see what broke and roll it back |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Everything WordPress deletes for good goes to a trash first, and comes back with its original ID |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Doctor](https://github.com/aryanjasala/block-doctor) | Scan the site for broken blocks and fix them in bulk, with undo. See which posts use each block before you switch a plugin off |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, merge a theme update into them, reset them, send them to Git, move them to another site or lock them |
 | <img src="https://raw.githubusercontent.com/aryanjasala/role-right-sizer/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Role Right-Sizer](https://github.com/aryanjasala/role-right-sizer) | Recommends the smallest role each user needs, from what they actually do |
 | <img src="https://raw.githubusercontent.com/aryanjasala/update-rehearsal/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Update Rehearsal](https://github.com/aryanjasala/update-rehearsal) | Try plugin, theme, core and PHP updates, a new plugin, or life without one, on a disposable copy of your site in WordPress Playground first |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 
 ## License
 

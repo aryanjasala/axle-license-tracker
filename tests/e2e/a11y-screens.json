@@ -31,6 +31,20 @@
       "steps": [{ "waitFor": ".axle-license-edit" }]
     },
     {
+      "name": "Edit license details of a copy, with key history and keeping",
+      "setup": [{ "js": "seed.js", "call": "seedCopy" }],
+      "url": "/wp-admin/plugins.php?page=axle-license-tracker&edit=plugin%3Aalc-edd-fixture%2Falc-edd-fixture.php",
+      "steps": [{ "waitFor": ".axle-license-copy" }, { "waitFor": ".axle-license-key-history" }, { "waitFor": ".axle-license-keep" }, { "waitFor": ".axle-license-usage" }],
+      "cleanup": [{ "js": "seed.js", "call": "clearCopy" }]
+    },
+    {
+      "name": "Plugins > Licenses with the copy notice",
+      "setup": [{ "js": "seed.js", "call": "seedCopy" }],
+      "url": "/wp-admin/plugins.php?page=axle-license-tracker",
+      "steps": [{ "waitFor": ".axle-license-copy-notice" }],
+      "cleanup": [{ "js": "seed.js", "call": "clearCopy" }]
+    },
+    {
       "name": "Edit license details with errors",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&edit=plugin%3Aalc-edd-fixture%2Falc-edd-fixture.php",
       "steps": [{ "fill": "#axle-license-cost", "value": "a lot" }, { "fill": "#axle-license-owner-email", "value": "nope" }, { "click": "#submit" }, { "waitFor": ".axle-license-error" }]

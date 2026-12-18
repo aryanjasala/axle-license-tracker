@@ -93,15 +93,16 @@ class Privacy implements Service {
 				),
 			);
 			$names = array(
-				'saved_by'      => __( 'Details saved by', 'axle-license-tracker' ),
-				'marked_by'     => __( 'Marked as renewed by', 'axle-license-tracker' ),
-				'owner_email'   => __( 'Owner email', 'axle-license-tracker' ),
-				'account_email' => __( 'Account email', 'axle-license-tracker' ),
+				'saved_by'       => __( 'Details saved by', 'axle-license-tracker' ),
+				'marked_by'      => __( 'Marked as renewed by', 'axle-license-tracker' ),
+				'key_changed_by' => __( 'Changed a license key', 'axle-license-tracker' ),
+				'owner_email'    => __( 'Owner email', 'axle-license-tracker' ),
+				'account_email'  => __( 'Account email', 'axle-license-tracker' ),
 			);
 			foreach ( $fields as $field ) {
 				$items[] = array(
 					'name'  => $names[ $field ] ?? $field,
-					'value' => in_array( $field, array( 'saved_by', 'marked_by' ), true ) ? (string) $email : (string) $this->licenses->meta( $component, '_axle_license_' . $field, '' ),
+					'value' => in_array( $field, array( 'saved_by', 'marked_by', 'key_changed_by' ), true ) ? (string) $email : (string) $this->licenses->meta( $component, '_axle_license_' . $field, '' ),
 				);
 			}
 			$data[] = array(
@@ -128,9 +129,19 @@ class Privacy implements Service {
 	public function erase( $email, $page = 1 ): array {
 		unset( $page );
 		$removed = false;
+		$user    = get_user_by( 'email', strtolower( trim( (string) $email ) ) );
 		foreach ( $this->matches( (string) $email ) as $component => $fields ) {
 			foreach ( $fields as $field ) {
-				if ( 'marked_by' === $field ) {
+				if ( 'key_changed_by' === $field && $user ) {
+					// Keep the history of key changes, forget who made them.
+					$history = KeyHistory::read( $this->licenses->meta( $component, KeyHistory::META, array() ) );
+					foreach ( $history as $index => $entry ) {
+						if ( $entry['by'] === (int) $user->ID ) {
+							$history[ $index ]['by'] = 0;
+						}
+					}
+					$this->licenses->set_meta( $component, KeyHistory::META, $history );
+				} elseif ( 'marked_by' === $field ) {
 					// Keep the renewal, forget who marked it.
 					$record = MarkRenewed::read( $this->licenses->meta( $component, MarkRenewed::META, null ) );
 					if ( $record ) {
@@ -179,6 +190,14 @@ class Privacy implements Service {
 			if ( $user && $marked && $marked['by'] === (int) $user->ID ) {
 				$fields[] = 'marked_by';
 			}
+			if ( $user ) {
+				foreach ( KeyHistory::read( $this->licenses->meta( $component, KeyHistory::META, array() ) ) as $entry ) {
+					if ( $entry['by'] === (int) $user->ID ) {
+						$fields[] = 'key_changed_by';
+						break;
+					}
+				}
+			}
 			if ( $fields ) {
 				$matches[ (string) $component ] = $fields;
 			}
@@ -198,7 +217,7 @@ class Privacy implements Service {
 		wp_add_privacy_policy_content(
 			'Axle License Tracker',
 			wp_kses_post(
-				'<p>' . __( 'Administrators can note who owns each premium plugin or theme license, with an owner email and the email of the vendor account. These are kept with the license details on this site, together with the user who last saved them and the user who marked a license as renewed, and are used to send renewal reminders. License keys are never stored, only a short fingerprint.', 'axle-license-tracker' ) . '</p><p>' . __( 'If you turn on the hub, this site fetches the license report of each site you add, once a day, with the application password you gave it. The report holds product names, license states, renewal dates, costs and key fingerprints, and no email addresses. Passwords are stored encrypted on this site. If you turn on the calendar feed, anyone who has its secret link can read renewal dates and costs. Nothing else is sent to other services.', 'axle-license-tracker' ) . '</p>'
+				'<p>' . __( 'Administrators can note who owns each premium plugin or theme license, with an owner email and the email of the vendor account. These are kept with the license details on this site, together with the user who last saved them the user who marked a license as renewed, and who changed a license key and when (as key fingerprints, never the key), and are used to send renewal reminders. License keys are never stored, only a short fingerprint.', 'axle-license-tracker' ) . '</p><p>' . __( 'If you turn on the hub, this site fetches the license report of each site you add, once a day, with the application password you gave it. The report holds product names, license states, renewal dates, costs and key fingerprints, and no email addresses. Passwords are stored encrypted on this site. If you turn on the calendar feed, anyone who has its secret link can read renewal dates and costs. Nothing else is sent to other services.', 'axle-license-tracker' ) . '</p>'
 			)
 		);
 	}

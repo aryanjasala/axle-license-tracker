@@ -30,4 +30,17 @@ final class Download {
 		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents -- php://output is the response, not a file on disk.
 		file_put_contents( 'php://output', $body );
 	}
+
+	/**
+	 * Streams a file on disk to the response, without reading it into memory.
+	 *
+	 * @param string $path File.
+	 */
+	public static function send_file( string $path ): void {
+		if ( ! headers_sent() ) {
+			header( 'X-Content-Type-Options: nosniff' );
+		}
+		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_copy, WordPress.WP.AlternativeFunctions.file_system_operations_copy -- php://output is the response.
+		copy( $path, 'php://output' );
+	}
 }
