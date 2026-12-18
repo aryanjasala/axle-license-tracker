@@ -504,8 +504,9 @@ class Keeper implements Service {
 			}
 		}
 		if ( dirname( $path ) !== $base && is_dir( dirname( $path ) ) ) {
-			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.directory_rmdir, WordPress.WP.AlternativeFunctions.rmdir_rmdir -- The random folder of one kept file.
-			rmdir( dirname( $path ) );
+			require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+			require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+			( new \WP_Filesystem_Direct( null ) )->rmdir( dirname( $path ) );
 		}
 	}
 

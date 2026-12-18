@@ -283,11 +283,9 @@ class Usage implements Service {
 		}
 
 		global $wpdb;
-		$like   = array();
-		$values = array();
+		$like = array();
 		foreach ( $needles as $needle ) {
-			$like[]   = 'post_content LIKE %s';
-			$values[] = '%' . $wpdb->esc_like( $needle ) . '%';
+			$like[] = $wpdb->prepare( 'post_content LIKE %s', '%' . $wpdb->esc_like( $needle ) . '%' );
 		}
 
 		/**
@@ -297,11 +295,12 @@ class Usage implements Service {
 		 */
 		$statuses = array_values( array_filter( array_map( 'sanitize_key', (array) apply_filters( 'axle_license_tracker_usage_statuses', array( 'publish', 'future', 'private' ) ) ) ) );
 		$statuses = $statuses ? $statuses : array( 'publish' );
+		$in       = $wpdb->prepare( 'post_status IN (' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ')', $statuses ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Only placeholders are built here.
+		$where    = '(' . implode( ' OR ', $like ) . ')';
 
-		$status_sql = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
-		// The placeholders are built from fixed text and counts; the values go through prepare().
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- One counted query, cached below.
-		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_status IN ({$status_sql}) AND post_type NOT IN ('revision', 'nav_menu_item', 'axle_license_record') AND (" . implode( ' OR ', $like ) . ')', array_merge( $statuses, $values ) ) );
+		// Every part of the query was prepared above: the statuses and each search term.
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One counted query, cached below.
+		$count = (int) $wpdb->get_var( "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE {$in} AND post_type NOT IN ('revision', 'nav_menu_item', 'axle_license_record') AND {$where}" );
 
 		/**
 		 * Filters how long a product's content count is kept, in seconds.
