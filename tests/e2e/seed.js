@@ -187,7 +187,12 @@ function removeSites() {
 
 /** Makes the EDD fixture's key look like it was first seen on another address, and gives it a key history and keeping turned on. */
 function seedCopy() {
-	wp( 'axle-license-tracker', 'scan' );
+	try {
+		// Exits 1 while a fixture license is expired; the check itself ran.
+		wp( 'axle-license-tracker', 'scan' );
+	} catch ( error ) {
+		// Expected.
+	}
 	wpEval( `
 		$id   = "plugin:alc-edd-fixture/alc-edd-fixture.php";
 		$post = get_posts( array( "post_type" => "axle_license_record", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "meta_key" => "_axle_license_component", "meta_value" => $id ) );

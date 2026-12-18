@@ -102,7 +102,7 @@ test.describe( 'Copies, key history, usage and kept versions', () => {
 		const card = page.locator( '.axle-license-keep' );
 		await card.getByRole( 'button', { name: 'Keep the newest version' } ).click();
 		await expect( page.locator( '.axle-license-notice' ) ).toContainText( 'Keeping is on for' );
-		expect( meta( EDD, '_axle_license_keep' ) ).toBe( 1 );
+		expect( String( meta( EDD, '_axle_license_keep' ) ) ).toBe( '1' );
 		await expect( page.locator( '.axle-license-keep .description' ).first() ).toContainText( 'Nothing to keep yet' );
 
 		expect( wp( 'axle-license-tracker', 'keep', EDD ) ).toContain( 'Nothing is kept yet.' );
