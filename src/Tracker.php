@@ -277,6 +277,17 @@ class Tracker {
 				continue;
 			}
 			$this->licenses->ensure( $id );
+			$old_fp = (string) $this->licenses->meta( $id, '_axle_license_key_fp', '' );
+			if ( $old_fp !== $row['fingerprint'] ) {
+				/**
+				 * Fires when a detection run sees a different key fingerprint than the one on record.
+				 *
+				 * @param string $id  Component id.
+				 * @param string $old Fingerprint on record, '' the first time.
+				 * @param string $new Fingerprint now, '' when there is no key.
+				 */
+				do_action( 'axle_license_tracker_key_seen', $id, $old_fp, $row['fingerprint'] );
+			}
 			$this->licenses->set_meta( $id, '_axle_license_key_fp', '' !== $row['fingerprint'] ? $row['fingerprint'] : null );
 
 			$old_state = (string) $this->licenses->meta( $id, '_axle_license_state', '' );
@@ -637,6 +648,11 @@ class Tracker {
 			$row['unnoticed_fix'] = $help['fix'];
 		}
 		$row['can_mark'] = MarkRenewed::can_mark( $row, $window[ $cycle ] ?? -1 );
+
+		// A copy of the site, and the version kept for when the license lapses.
+		$row['copy'] = Copies::for_row( $row, Copies::stored( $this->licenses, $id ) );
+		$kept        = Keeper::read( $this->licenses->meta( $id, Keeper::KEPT, null ) );
+		$row['kept'] = $kept ? $kept['version'] : '';
 
 		return $row;
 	}

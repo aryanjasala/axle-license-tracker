@@ -131,6 +131,39 @@ Plugins > Licenses > Costs adds up the renewals of the next 12 months from the r
 
 Off by default. On the Costs tab, "Turn on the calendar feed" makes a private link such as `https://example.com/?axle-license-tracker-ics=<40 random characters>` that Google Calendar, Apple Calendar or Outlook can subscribe to. Each renewal is an all-day event with the product, vendor, cost and site, and a reminder 7 days before (`axle_license_tracker_feed_alarm_days`). An event never carries a license key, a fingerprint, an email address or a link into wp-admin. With the hub on, the feed can include the other sites' renewals. The link is a secret: anyone who has it can read your renewal dates and costs. "Make a new link" stops the old one at once, and turning the feed off forgets it. A wrong or old token gets a plain 404. From the command line: `wp axle-license-tracker feed status|enable|disable|regenerate`.
 
+## Copies of the site
+
+The first time a key is seen, the site's address (host and path, without `www.`) is stored with the key's fingerprint. When the same fingerprint is read on another address, the license is flagged as a copy: the row on Plugins > Licenses says "Copy of example.com", the edit screen shows a card with the steps that suit the vendor, and a dismissible notice appears on the plugin's own screen. A site that says it is `staging`, `development` or `local` (through `AxleUi::environment_type()`, so Axle Staging Guard's answer counts) is flagged too, with no origin. A new key on a new address is not a copy: the record starts again there.
+
+**This is the real address** (or `wp axle-license-tracker copies --accept`) moves every record to the current address, for a site whose domain really changed. A check at the start of every wp-admin request, before a vendor's own checks, fires `axle_license_tracker_copy_detected` when the address differs from the recorded one.
+
+The steps cover Elementor Pro, WP Rocket, ACF PRO and Gravity Forms, and one general set. They are plain advice: nothing is changed, and no vendor is asked. With Axle Staging Guard active the card links to it, where the HTTP guard and its Undo live.
+
+## Key history
+
+The options where vendors store a key are watched (`elementor_pro_license_key` and `acf_pro_license` are built in; add more with `axle_license_tracker_key_options`). Each add, update or delete is recorded as one entry: when, who (a user, WP-CLI, a scheduled task or not known), and the fingerprint before and after. A key set by a constant has no option to watch, so a different fingerprint on a detection run is recorded as "detected", with no person. Only fingerprints are stored. The edit screen shows the newest entries first, with the vendor account email saved with the details, so it is clear whose key it is. The newest 20 entries are kept per license. On the hub, a key that only one site uses, while at least two other sites of the same product share one key, is listed under "A key on one site only".
+
+## Still worth renewing?
+
+The edit screen and every renewal reminder say whether the product is still used:
+
+- Active or not, and since when. The date is recorded as the plugin is activated or deactivated. A date first seen by a check says "first seen so".
+- How many published, scheduled and private posts hold one of its shortcodes or blocks. These are the ones registered by code inside the plugin's own folder, read while it is active and kept with the record, so they are known after it is switched off. It is one counted query, cached for 12 hours per version.
+- The renewal cost.
+
+A plugin with no shortcode or block, such as a caching plugin, says its use cannot be seen in the content. Settings changes are not tracked. **Let it lapse** (or `wp axle-license-tracker usage <component> --lapse`) ignores the license with a note, so no more reminders come and it leaves the totals. The notice has Undo.
+
+## Keeping the update the license paid for
+
+Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <component> --on`). During the daily run, and only from cron or WP-CLI, a plugin that is opted in, not ignored, has a newer version the stored license can download, and renews or expires within 30 days gets its package saved:
+
+1. The package address is the one the vendor's updater already put in the update data, downloaded with core's `download_url()`.
+2. The zip must open, hold no unsafe paths, be under the size limit, and its main file's `Version` header must be the version the vendor offered.
+3. It is stored in `uploads/axle-license-tracker/<random>/<random>.zip` with deny files for Apache and IIS and an index file. The random names are what protects it on a server that ignores those files. It is only served through admin-post, for people with `update_plugins`, with a nonce.
+4. A new version replaces the old one. All kept packages together stay under a disk budget.
+
+**Install the kept version** runs core's plugin upgrader on a copy of the zip, after checking its checksum and header again. Rehearse the update first if you can. Only plugins are kept, not themes. Nothing is kept without the opt-in, and turning it off deletes the file. At most 3 packages are fetched per daily run.
+
 ## Hooks
 
 ### Filters
@@ -183,6 +216,21 @@ Off by default. On the Costs tab, "Turn on the calendar feed" makes a private li
 | `axle_license_tracker_forecast` | `( array $forecast, string $today )` | The 12-month cost forecast: `months`, `totals`, `vendors`, `one_off`, `unknown_cost`, `no_date` |
 | `axle_license_tracker_feed_events` | `( array[] $events )` | The calendar feed's events: `uid`, `date`, `summary`, `description`. Keep keys and emails out of what you add |
 | `axle_license_tracker_feed_alarm_days` | `( int $days )` | Days before a renewal the calendar app reminds you. Default 7, 0 to 60, 0 for none |
+| `axle_license_tracker_copy` | `( ?array $copy, array $row )` | Whether a license is on a copy: `kind` (`moved` or `environment`), `origin` and `steps`, or null for not a copy |
+| `axle_license_tracker_copy_steps` | `( string[] $steps, array $row )` | The steps shown for a copy of the site |
+| `axle_license_tracker_environment` | `( string $type )` | What this site says it is, for finding a copy. Default the answer of the Axle family |
+| `axle_license_tracker_key_options` | `( array $map )` | The options that hold a license key: option name to `component` id and `decode` (`plain` or `acf`) |
+| `axle_license_tracker_key_history_limit` | `( int $limit )` | Key changes kept per license. Default 20, 1 to 100 |
+| `axle_license_tracker_odd_key_sites` | `( int $sites )` | Sites that must share a key before a different one counts as odd on the hub. Default 2, at least 2 |
+| `axle_license_tracker_renewal_lines` | `( string[] $lines, array $row, int $threshold )` | The lines of a renewal reminder |
+| `axle_license_tracker_usage_terms` | `( int $limit )` | Most search terms used to count a product's content. Default 20, 1 to 100 |
+| `axle_license_tracker_usage_statuses` | `( string[] $statuses )` | Post statuses searched. Default publish, future, private |
+| `axle_license_tracker_usage_cache` | `( int $seconds )` | How long a content count is kept. Default 12 hours |
+| `axle_license_tracker_keep_capability` | `( string $capability )` | Who may download or install a kept version. Default `update_plugins` |
+| `axle_license_tracker_keep_window_days` | `( int $days )` | Days before a renewal or expiry when the package is kept. Default 30, 1 to 120 |
+| `axle_license_tracker_keep_max_bytes` | `( int $bytes )` | Largest package kept. Default 50 MB, at least 1 MB |
+| `axle_license_tracker_keep_budget_bytes` | `( int $bytes )` | Disk space all kept packages may use. Default 250 MB, at least 1 MB |
+| `axle_license_tracker_keep_unpacked_bytes` | `( int $bytes )` | Most a kept package may unpack to. Default ten times the size limit |
 
 Every filtered value is checked again afterwards: numbers are clamped, unknown states and types fall back to the detected one, and an empty capability falls back to the default.
 
@@ -207,6 +255,14 @@ Every filtered value is checked again afterwards: numbers are clamped, unknown s
 | `axle_license_tracker_feed_enabled` | none | The calendar feed was turned on |
 | `axle_license_tracker_feed_regenerated` | none | The calendar feed got a new link |
 | `axle_license_tracker_feed_disabled` | none | The calendar feed was turned off |
+| `axle_license_tracker_copy_detected` | `( string $current, string $known )` | In wp-admin, the site runs on another address than the one recorded |
+| `axle_license_tracker_home_accepted` | `( string $address, int $moved, int $user_id )` | A person said this address is the real one |
+| `axle_license_tracker_key_seen` | `( string $id, string $old, string $new )` | A detection run saw another key fingerprint than the one on record |
+| `axle_license_tracker_key_changed` | `( string $id, array $entry )` | A key change was recorded: `at`, `by`, `via` (user, cli, cron, request, detected), `from`, `to` (fingerprints) |
+| `axle_license_tracker_let_lapse` | `( array $row, int $user_id )` | A person let a license lapse on purpose |
+| `axle_license_tracker_package_kept` | `( array $row, string $version, int $size )` | A package was kept |
+| `axle_license_tracker_package_removed` | `( string $id, array $kept )` | A kept package was deleted |
+| `axle_license_tracker_kept_installed` | `( array $row, string $version )` | A kept version was installed |
 
 ### JavaScript (`wp.hooks`, on Plugins > Licenses)
 
@@ -283,6 +339,10 @@ add_filter( 'axle_license_tracker_adapters', function ( array $adapters ) {
 | `wp axle-license-tracker hub licenses [--duplicates] [--days=] [--format=]` | Every license across sites, or only keys on several sites |
 | `wp axle-license-tracker hub enable\|disable` | Turns the hub on or off. Sites and data are kept |
 | `wp axle-license-tracker feed status\|enable [--hub]\|disable\|regenerate [--yes]` | The calendar feed and its secret link |
+| `wp axle-license-tracker copies [--accept] [--format=]` | Licenses that look like they are on a copy, with each vendor's fix. `--accept` says this address is the real one |
+| `wp axle-license-tracker keys <component> [--format=]` | Who changed the license key, and when, as fingerprints |
+| `wp axle-license-tracker usage <component> [--lapse\|--undo]` | Whether the product is still used, or let the license lapse |
+| `wp axle-license-tracker keep <component> [--on\|--off] [--now] [--install]` | Keeps the newest version the license can download, or installs the kept one |
 
 ## Data
 
@@ -301,10 +361,17 @@ add_filter( 'axle_license_tracker_adapters', function ( array $adapters ) {
 | `axle_license_tracker_daily`, `axle_license_tracker_scan` and `axle_license_tracker_hub_sync` cron events | The daily check, the background scan and the hourly hub run (only while the hub is on) |
 
 Uninstalling deletes the options (hub sites, their data and the feed token included), the `axle_license_record` posts (and any left under the earlier `alc_license` name) and their meta, the user meta, the cron events, the role and the capability, on every site of a network.
+| `axle_license_tracker_home` option (not autoloaded) | The address this site was last recorded on |
+| `axle_license_tracker_copy_dismissed` user meta | The address whose copy notice a person dismissed |
+| Record meta `_axle_license_home` | The key fingerprint and the address it was first seen on |
+| Record meta `_axle_license_key_history` | Key changes: when, who, fingerprints before and after |
+| Record meta `_axle_license_activity`, `_axle_license_usage_map` | When the plugin was switched on or off, and the shortcodes and blocks it owns |
+| Record meta `_axle_license_keep`, `_axle_license_kept` | Whether keeping is on, and what is kept: version, file, size, checksum |
+| `uploads/axle-license-tracker/` | Kept plugin packages, in random folders. Deleted on uninstall |
 
 ## Privacy
 
-Owner and account emails in license details are personal data, as is the user who saved them. **Tools > Export Personal Data** lists the records that hold an email or were saved by its user; **Tools > Erase Personal Data** blanks those emails and forgets who saved. Settings > Privacy gets suggested text. License keys are never stored, only fingerprints. The hub stores no personal data of its own: what it keeps from a remote report has no email addresses and no owner names, and the user name saved for a site is a login on that other site. Settings > Privacy text mentions the hub and the calendar feed.
+Owner and account emails in license details are personal data, as are the user who saved them, the user who marked a renewal and the user who changed a license key. **Tools > Export Personal Data** lists the records that hold an email or were saved by its user; **Tools > Erase Personal Data** blanks those emails and forgets who saved, marked or changed a key (the key history stays, without the person). Settings > Privacy gets suggested text. License keys are never stored, only fingerprints. The hub stores no personal data of its own: what it keeps from a remote report has no email addresses and no owner names, and the user name saved for a site is a login on that other site. Settings > Privacy text mentions the hub and the calendar feed.
 
 ## Limits
 
@@ -312,4 +379,8 @@ Owner and account emails in license details are personal data, as is the user wh
 - Only the active theme's TGMPA list is known, so bundled plugins of an inactive theme show as custom. TGMPA builds its list on wp-admin pages only; the list read there is kept with the theme and its version for cron, REST and WP-CLI, until the theme changes.
 - On multisite each site has its own list of the same network-wide plugins, its own hub and its own calendar feed. A Network Admin screen is not part of this version.
 - The hub shows what each site last reported, up to a day old. A site you cannot reach keeps showing its last good report, with the failure and its reason beside it.
+- A copy is told by the address a key was first seen on and by the environment, so a site whose domain really changed shows as a copy until "This is the real address" is used.
+- Key changes are recorded for the options in `axle_license_tracker_key_options`. A change anywhere else shows up on the next check, with no person.
+- A product's use is read from shortcodes and blocks in content. A plugin that works without either cannot be seen that way.
+- A kept package needs the update data to carry a package address while the license is good, and the PHP zip extension. Themes are not kept.
 - Adapters read storage formats checked against each vendor's public code or documented behaviour. A vendor can change its format; an unreadable state shows as unknown, never as valid.

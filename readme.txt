@@ -51,6 +51,13 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 * After you renew, **Mark as renewed** moves a renewal date you entered on by one cycle, with Undo. Two days later, if the site still sees the license as expired or the update as blocked, Plugins > Licenses and one email say so, say why (the vendor's stored status is from before the renewal, WordPress has not checked for updates since, or the key on the site is not the one you renewed) and link to the vendor screen that checks it again.
 * Nothing here asks a vendor anything. It reads the update data WordPress already has and the stored license state.
 
+**Copies, keys and use:**
+
+* **Copies never take a seat.** The address each key was first seen on is recorded. When the same key shows up on another address, or the site says it is staging, Plugins > Licenses says "Copy of example.com" and gives each vendor's own fix (Elementor Pro, WP Rocket, ACF PRO, Gravity Forms, any other). One click says the new address is the real one. A key is never touched.
+* **Whose key is this?** A change to a license key is recorded with who made it, when, and the fingerprints before and after. On the hub, a key that one site alone uses, while the sites around it share another, is listed.
+* **Still worth renewing?** Each renewal reminder and the edit screen say whether the product is active and since when, how many posts use its shortcodes or blocks, and what it costs. "Let it lapse" ignores the license with a note and can be undone.
+* **Keep the update the license paid for.** Turn it on for a plugin and, in the last days before its license ends, the newest version the vendor offers is saved privately on the site. If the license lapses, that version can still be downloaded or installed.
+
 **Subscribe your calendar:**
 
 * Turn on the calendar feed to get a private link that Google Calendar, Apple Calendar or Outlook can subscribe to. Each renewal is an all-day event with the product, vendor and cost, and a reminder a week before.
@@ -85,6 +92,7 @@ The plugin never stores, shows, sends or logs a license key. It reads a vendor's
 * `wp axle-license-tracker set <component> --renewal=2027-03-01 --cost=59 --currency=USD --cycle=yearly --owner="Client"` adds details.
 * `wp axle-license-tracker ignore <component> [--note=] [--undo]`, `renewed <component> [--undo]` and `remind [--dry-run]`.
 * `wp axle-license-tracker costs [--months=12] [--sites] [--format=csv]` for what the next months cost.
+* `wp axle-license-tracker copies [--accept]`, `keys <component>`, `usage <component> [--lapse|--undo]` and `keep <component> [--on|--off] [--now] [--install]`.
 * `wp axle-license-tracker hub add|list|remove|sync|licenses|enable|disable` for the hub, and `feed status|enable|disable|regenerate` for the calendar feed.
 
 = For developers =
@@ -95,7 +103,9 @@ Every default, limit, list and message has a filter, and every change fires an a
 
 Only when you turn the hub on and add a site. Then, about once a day for each site you added, this site sends one read-only request to that site's `/wp-json/axle-license-tracker/v1/report` (or `?rest_route=`) address, with the user name and application password you gave it, over https, following no redirects. The answer lists product names, license states, renewal dates, costs and key fingerprints, never license keys. Nothing is sent to anyone else, and you choose every address. There is no third-party service: each address is a WordPress site you run or look after, with this plugin installed.
 
-With the hub off, the plugin makes no requests of its own. "Check again" asks WordPress to check for plugin and theme updates, which WordPress does twice a day anyway; that request goes to WordPress.org and to any vendor updater already installed on the site.
+Only when you turn on "Keep the newest version" for a plugin. Then, in the last days before its license ends, this site downloads that plugin's newest package from the address the plugin's own updater already put in WordPress's update data, with WordPress's own download function. That is the same request WordPress would make to update the plugin, to the vendor's own server. Nothing else is sent. The file is kept in a private folder under uploads.
+
+With the hub off and keeping off, the plugin makes no requests of its own. "Check again" asks WordPress to check for plugin and theme updates, which WordPress does twice a day anyway; that request goes to WordPress.org and to any vendor updater already installed on the site.
 
 == Frequently Asked Questions ==
 
@@ -150,6 +160,22 @@ Vendors keep the license status they last read, often for 12 hours or a day, and
 = Who sees the Update Rehearsal link? =
 
 Only people who can use Update Rehearsal on the main site, when it is active. Others who can update plugins get a plain update link, and everyone else gets none.
+
+= Why does it say my site is a copy? =
+
+The plugin remembers the address where it first saw each license key. If the same key is read on another address, or the site says it is staging or a development site, the license is flagged, because some vendors count every address that uses a key as another site. Each vendor has its own fix, shown on the edit screen. If your own domain changed, choose "This is the real address".
+
+= Is a license key stored when it changes? =
+
+No. Only the short fingerprint before and after, who made the change and when. The key itself is never stored.
+
+= How does it know if a plugin is still used? =
+
+From when the plugin was switched on or off, and from the shortcodes and blocks it registers: it counts the published, scheduled and private posts that hold one. A plugin with neither, such as a caching plugin, cannot be seen this way, and the screen says so. It does not read settings.
+
+= Is the kept package safe? =
+
+It is a copy of what the vendor's updater would have installed. Before it is kept, the zip must open, hold no unsafe paths, be under the size limit and carry the version the vendor offered. It sits in a folder with a random name under uploads, with deny files for Apache and IIS, and is only handed out through the admin to people who can update plugins. Turning the option off deletes it. Only plugins are kept, not themes, and the PHP zip extension must be available.
 
 = Does it slow down the site? =
 
