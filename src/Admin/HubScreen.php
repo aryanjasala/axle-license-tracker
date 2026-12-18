@@ -9,6 +9,7 @@ namespace AryanX\Axle\LicenseTracker\Admin;
 
 use AryanX\Axle\LicenseTracker\Hub\Hub;
 use AryanX\Axle\LicenseTracker\Hub\Overview;
+use AryanX\Axle\LicenseTracker\KeyHistory;
 use AryanX\Axle\LicenseTracker\Messages;
 use AryanX\Axle\LicenseTracker\Request;
 use AryanX\Axle\LicenseTracker\Service;
@@ -70,6 +71,7 @@ class HubScreen implements Service {
 		if ( $dups ) {
 			$this->render_duplicates( $dups );
 		}
+		$this->render_odd_keys( KeyHistory::odd_keys( $rows ) );
 		$this->render_costs( $rows );
 		$this->render_add();
 	}
@@ -332,6 +334,30 @@ class HubScreen implements Service {
 				echo '<span class="axle-muted">' . esc_html__( 'Not reported', 'axle-license-tracker' ) . '</span>';
 			}
 			echo '</td></tr>';
+		}
+		echo '</tbody></table></div></section>';
+	}
+
+	/**
+	 * Keys that only one site uses, where the other sites of the same product share another key.
+	 *
+	 * @param array[] $odd Result of KeyHistory::odd_keys().
+	 */
+	private function render_odd_keys( array $odd ): void {
+		if ( ! $odd ) {
+			return;
+		}
+		echo '<section class="axle-card axle-license-hub-odd"><h2 class="axle-card__title">' . esc_html__( 'A key on one site only', 'axle-license-tracker' ) . '</h2>';
+		echo '<p>' . esc_html__( 'These sites use a different key for a product than the sites around them. It may be a freelancer\'s own key, or a license that nobody on your team owns. Keys are matched by fingerprint, never by the key itself.', 'axle-license-tracker' ) . '</p>';
+		echo '<div class="axle-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Keys on one site only', 'axle-license-tracker' ) . '"><table class="widefat striped"><caption class="screen-reader-text">' . esc_html__( 'Keys on one site only', 'axle-license-tracker' ) . '</caption><thead><tr>';
+		foreach ( array( __( 'Product', 'axle-license-tracker' ), __( 'Site', 'axle-license-tracker' ), __( 'Its key', 'axle-license-tracker' ), __( 'The usual key', 'axle-license-tracker' ) ) as $heading ) {
+			echo '<th scope="col">' . esc_html( $heading ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+		foreach ( $odd as $entry ) {
+			/* translators: 1: key fingerprint, 2: number of sites. */
+			$usual = sprintf( _n( '%1$s (%2$d site)', '%1$s (%2$d sites)', $entry['sites'], 'axle-license-tracker' ), Display::fingerprint( $entry['usual'] ), $entry['sites'] );
+			echo '<tr><td>' . esc_html( $entry['name'] ) . '</td><td>' . esc_html( $entry['site_label'] ) . '</td><td><code>' . esc_html( Display::fingerprint( $entry['fingerprint'] ) ) . '</code></td><td><code>' . esc_html( $usual ) . '</code></td></tr>';
 		}
 		echo '</tbody></table></div></section>';
 	}
