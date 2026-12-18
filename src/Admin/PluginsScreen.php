@@ -9,6 +9,7 @@ namespace AryanX\Axle\LicenseTracker\Admin;
 
 use AryanX\Axle\LicenseTracker\Capability;
 use AryanX\Axle\LicenseTracker\Format;
+use AryanX\Axle\LicenseTracker\Keeper;
 use AryanX\Axle\LicenseTracker\Service;
 use AryanX\Axle\LicenseTracker\Tracker;
 
@@ -151,6 +152,14 @@ class PluginsScreen implements Service {
 			if ( '' !== $row['owner'] ) {
 				/* translators: %s: owner name. */
 				$out .= ' ' . esc_html( sprintf( __( 'Owner: %s.', 'axle-license-tracker' ), $row['owner'] ) );
+			}
+			if ( '' !== $row['kept'] && version_compare( $row['kept'], (string) $row['version'], '>' ) && current_user_can( Keeper::capability() ) ) {
+				$out .= ' ' . sprintf(
+					'<a href="%1$s" class="axle-license-kept">%2$s</a>',
+					esc_url( Page::url( array( 'edit' => $row['id'] ) ) . '#axle-license-keep' ),
+					/* translators: %s: version. */
+					esc_html( sprintf( __( 'Version %s is kept on this site.', 'axle-license-tracker' ), $row['kept'] ) )
+				);
 			}
 			if ( '' !== $row['unnoticed'] ) {
 				$out .= ' ' . sprintf( '<a href="%1$s" class="axle-license-unnoticed">%2$s</a>', esc_url( Page::url( array( 'edit' => $row['id'] ) ) . '#axle-license-renewal' ), esc_html__( 'Renewed already? See why the site has not noticed.', 'axle-license-tracker' ) );

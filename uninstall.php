@@ -17,6 +17,7 @@ function axle_license_tracker_uninstall_site(): void {
 	delete_option( 'axle_license_tracker_detection' );
 	delete_option( 'axle_license_tracker_hub_sites' );
 	delete_option( 'axle_license_tracker_feed' );
+	delete_option( 'axle_license_tracker_home' );
 
 	// What each remote site in the hub reported: one option per site.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall.
@@ -24,6 +25,7 @@ function axle_license_tracker_uninstall_site(): void {
 
 	// Each person's "Get started" choice.
 	delete_metadata( 'user', 0, 'axle_license_tracker_steps_dismissed', '', true );
+	delete_metadata( 'user', 0, 'axle_license_tracker_copy_dismissed', '', true );
 
 	delete_option( 'axle_license_tracker_db_version' );
 
@@ -50,6 +52,14 @@ function axle_license_tracker_uninstall_site(): void {
 	wp_clear_scheduled_hook( 'axle_license_tracker_daily' );
 	wp_clear_scheduled_hook( 'axle_license_tracker_scan' );
 	wp_clear_scheduled_hook( 'axle_license_tracker_hub_sync' );
+
+	// Kept plugin packages: the random folders and the folder itself.
+	$axle_license_tracker_uploads = wp_upload_dir( null, false );
+	if ( empty( $axle_license_tracker_uploads['error'] ) && ! empty( $axle_license_tracker_uploads['basedir'] ) && is_dir( $axle_license_tracker_uploads['basedir'] . '/axle-license-tracker' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+		( new WP_Filesystem_Direct( null ) )->rmdir( $axle_license_tracker_uploads['basedir'] . '/axle-license-tracker', true );
+	}
 
 	remove_role( 'axle_license_reporter' );
 	foreach ( wp_roles()->role_objects as $axle_license_tracker_role ) {
