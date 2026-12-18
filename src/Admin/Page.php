@@ -732,6 +732,18 @@ class Page implements Service {
 			$meta .= ' · ' . sprintf( _n( '%d seat', '%d seats', $row['seats'], 'axle-license-tracker' ), $row['seats'] );
 		}
 		echo '<br><span class="axle-license-muted axle-license-meta">' . esc_html( $meta ) . '</span>';
+		if ( ! empty( $row['copy'] ) ) {
+			printf(
+				'<br><a class="axle-license-warn axle-license-copy-flag" href="%1$s">%2$s</a>',
+				esc_url( self::url( array( 'edit' => $row['id'] ) ) . '#axle-license-copy' ),
+				esc_html(
+					'' !== $row['copy']['origin']
+						/* translators: %s: site address. */
+						? sprintf( __( 'Copy of %s', 'axle-license-tracker' ), $row['copy']['origin'] )
+						: __( 'Staging copy', 'axle-license-tracker' )
+				)
+			);
+		}
 		echo '<div class="row-actions axle-license-row-actions">';
 		$first = true;
 		foreach ( $actions as $key => $action ) {
@@ -880,6 +892,13 @@ class Page implements Service {
 		echo '</dl></section>';
 
 		$this->render_renewal( $row );
+
+		/**
+		 * Fires on the edit screen after the renewal card, so a feature can add its own card.
+		 *
+		 * @param array $row Component row. Print escaped markup only.
+		 */
+		do_action( 'axle_license_tracker_edit_cards', $row );
 
 		$value = static function ( string $field ) use ( $row, $input ) {
 			if ( array_key_exists( $field, $input ) ) {
