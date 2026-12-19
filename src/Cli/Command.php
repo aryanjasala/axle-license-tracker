@@ -457,7 +457,6 @@ final class Command {
 		$row = $this->row( (string) $args[0] );
 		if ( ! $this->mark ) {
 			\WP_CLI::error( 'Not available.' );
-			return;
 		}
 		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'undo', false ) ) {
 			$record = is_array( $row['marked'] ) ? $row['marked'] : null;
@@ -471,7 +470,6 @@ final class Command {
 		$record = $this->mark->mark( $row, get_current_user_id() );
 		if ( ! $record ) {
 			\WP_CLI::error( sprintf( '%s cannot be marked as renewed now: nothing is due, or an earlier mark is still waiting.', $row['name'] ) );
-			return;
 		}
 		$this->tracker->sync();
 		\WP_CLI::success( '' !== $record['to'] ? sprintf( 'Marked %1$s as renewed. Next renewal: %2$s.', $row['name'], $record['to'] ) : sprintf( 'Marked %s as renewed.', $row['name'] ) );
@@ -590,7 +588,6 @@ final class Command {
 		unset( $args );
 		if ( ! $this->copies ) {
 			\WP_CLI::error( 'Not available.' );
-			return;
 		}
 		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'accept', false ) ) {
 			$moved = $this->copies->accept( 0 );
@@ -638,7 +635,6 @@ final class Command {
 		$row = $this->row( (string) $args[0] );
 		if ( ! $this->keys ) {
 			\WP_CLI::error( 'Not available.' );
-			return;
 		}
 		$items = array();
 		foreach ( array_reverse( $this->keys->history( $row['id'] ) ) as $entry ) {
@@ -682,7 +678,6 @@ final class Command {
 		$row = $this->row( (string) $args[0] );
 		if ( ! $this->usage ) {
 			\WP_CLI::error( 'Not available.' );
-			return;
 		}
 		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'lapse', false ) ) {
 			$this->usage->lapse( $row, get_current_user_id() );
@@ -731,11 +726,9 @@ final class Command {
 		$row = $this->row( (string) $args[0] );
 		if ( ! $this->keeper ) {
 			\WP_CLI::error( 'Not available.' );
-			return;
 		}
 		if ( 'plugin' !== $row['kind'] ) {
 			\WP_CLI::error( 'Only plugins can be kept.' );
-			return;
 		}
 		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'off', false ) ) {
 			$this->keeper->set_enabled( $row['id'], false );
@@ -751,7 +744,6 @@ final class Command {
 			$reason = $this->keeper->keep( $row );
 			if ( '' !== $reason ) {
 				\WP_CLI::error( Keeper::reason_text( $reason ) );
-				return;
 			}
 			\WP_CLI::success( 'The newest version is kept.' );
 		}
@@ -759,7 +751,6 @@ final class Command {
 			$error = $this->keeper->install( $row );
 			if ( '' !== $error ) {
 				\WP_CLI::error( $error );
-				return;
 			}
 			\WP_CLI::success( 'The kept version is installed.' );
 			return;
