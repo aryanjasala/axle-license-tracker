@@ -155,6 +155,13 @@ final class Plugin {
 	private Keeper $keeper;
 
 	/**
+	 * Asking the owner of a license.
+	 *
+	 * @var Ask
+	 */
+	private Ask $ask;
+
+	/**
 	 * The hub.
 	 *
 	 * @var Hub
@@ -221,6 +228,7 @@ final class Plugin {
 		$this->keys      = new KeyHistory( $this->tracker, $this->licenses );
 		$this->usage     = new Usage( $this->tracker, $this->licenses );
 		$this->keeper    = new Keeper( $this->tracker, $this->updates, $this->licenses, $this->renewal );
+		$this->ask       = new Ask( $this->tracker, $this->licenses, $this->usage );
 		$sites           = new Sites();
 		$this->hub       = new Hub( $this->settings, $sites, new Remote( $sites ), $this->tracker );
 		$this->calendar  = new Calendar( $this->tracker, $this->hub );
@@ -282,6 +290,7 @@ final class Plugin {
 			$this->keys,
 			$this->usage,
 			$this->keeper,
+			$this->ask,
 			new Privacy( $this->licenses ),
 			$this->hub,
 			$this->calendar,
@@ -306,7 +315,7 @@ final class Plugin {
 		add_action( 'activated_plugin', array( $this->scanner, 'schedule' ) );
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'axle-license-tracker', new Command( $this->tracker, $this->details, $this->reminders, $this->export, $this->hub, $this->mark, $this->copies, $this->keys, $this->usage, $this->keeper ) );
+			\WP_CLI::add_command( 'axle-license-tracker', new Command( $this->tracker, $this->details, $this->reminders, $this->export, $this->hub, $this->mark, $this->copies, $this->keys, $this->usage, $this->keeper, $this->ask ) );
 			\WP_CLI::add_command( 'axle-license-tracker hub', new HubCommand( $this->hub ) );
 			\WP_CLI::add_command( 'axle-license-tracker feed', new FeedCommand( $this->calendar ) );
 		}
