@@ -690,12 +690,16 @@ final class Command {
 			\WP_CLI::error( 'Not available.' );
 		}
 		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'lapse', false ) ) {
-			$this->usage->lapse( $row, get_current_user_id() );
+			if ( ! $this->usage->lapse( $row, get_current_user_id() ) ) {
+				\WP_CLI::error( sprintf( '%s is ignored already, so it was left as it is.', $row['name'] ) );
+			}
 			\WP_CLI::success( sprintf( '%s will lapse: it is ignored. Undo with --undo.', $row['name'] ) );
 			return;
 		}
 		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'undo', false ) ) {
-			$this->tracker->ignore( $row['id'], false, '', get_current_user_id() );
+			if ( ! $this->usage->unlapse( $row, get_current_user_id() ) ) {
+				\WP_CLI::error( sprintf( '%s was not let lapse, so it was left as it is.', $row['name'] ) );
+			}
 			\WP_CLI::success( sprintf( 'Tracking %s again.', $row['name'] ) );
 			return;
 		}

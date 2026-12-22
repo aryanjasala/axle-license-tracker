@@ -216,4 +216,36 @@ function clearCopy() {
 		delete_option( "axle_license_tracker_home" );` );
 }
 
-module.exports = { seedCopy, clearCopy, offerEddUpdate, seedRenewed, seedUnnoticed, clearRenewed, failSite, removeSites, KEYS, PLUGINS, installFixtures, removeFixtures, resetData, setFreemius, setEdd, setLastSeen, rows, seedDemo };
+/**
+ * Stores a zip of the EDD fixture at a newer version as the kept package, as if Keeper had saved it.
+ *
+ * @param {string}  version Version inside the zip.
+ * @param {boolean} tamper  Record a wrong checksum, so the install must refuse the file.
+ */
+function seedKept( version = '1.4.3', tamper = false ) {
+	wpEval( `
+		$id   = "plugin:alc-edd-fixture/alc-edd-fixture.php";
+		$base = wp_upload_dir( null, false )["basedir"] . "/axle-license-tracker";
+		wp_mkdir_p( $base . "/e2ekeptdir" );
+		$zip_path = $base . "/e2ekeptdir/kept.zip";
+		@unlink( $zip_path );
+		$zip = new ZipArchive();
+		$zip->open( $zip_path, ZipArchive::CREATE );
+		$src = file_get_contents( WP_PLUGIN_DIR . "/alc-edd-fixture/alc-edd-fixture.php" );
+		$zip->addFromString( "alc-edd-fixture/alc-edd-fixture.php", preg_replace( "/Version: [0-9.]+/", "Version: ${ version }", $src, 1 ) );
+		$zip->close();
+		$post = get_posts( array( "post_type" => "axle_license_record", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "meta_key" => "_axle_license_component", "meta_value" => $id ) );
+		update_post_meta( $post[0], "_axle_license_kept", array( "version" => "${ version }", "path" => "e2ekeptdir/kept.zip", "size" => filesize( $zip_path ), "at" => time(), "sha" => ${ tamper ? '"0000"' : 'hash_file( "sha256", $zip_path )' } ) );` );
+}
+
+/** Takes seedKept() back: the record and the file. */
+function clearKept() {
+	wpEval( `
+		$base = wp_upload_dir( null, false )["basedir"] . "/axle-license-tracker";
+		@unlink( $base . "/e2ekeptdir/kept.zip" );
+		@rmdir( $base . "/e2ekeptdir" );
+		$post = get_posts( array( "post_type" => "axle_license_record", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "meta_key" => "_axle_license_component", "meta_value" => "plugin:alc-edd-fixture/alc-edd-fixture.php" ) );
+		if ( $post ) { delete_post_meta( $post[0], "_axle_license_kept" ); }` );
+}
+
+module.exports = { seedKept, clearKept, seedCopy, clearCopy, offerEddUpdate, seedRenewed, seedUnnoticed, clearRenewed, failSite, removeSites, KEYS, PLUGINS, installFixtures, removeFixtures, resetData, setFreemius, setEdd, setLastSeen, rows, seedDemo };
