@@ -148,7 +148,7 @@ The options where vendors store a key are watched (`elementor_pro_license_key` a
 The edit screen and every renewal reminder say whether the product is still used:
 
 - Active or not, and since when. The date is recorded as the plugin is activated or deactivated. A date first seen by a check says "first seen so".
-- How many published, scheduled and private posts hold one of its shortcodes or blocks. These are the ones registered by code inside the plugin's own folder, read while it is active and kept with the record, so they are known after it is switched off. It is one counted query, cached for 12 hours per version.
+- How many published, scheduled and private posts hold one of its shortcodes or blocks. These are the ones registered by code inside the plugin's own folder, read while it is active and kept with the record, so they are known after it is switched off. It is one counted query. A shortcode matches only when a space, `]` or `/` follows its name and a block only when a space follows, so `[form` does not match `[formidable`. The daily run counts in the background and keeps the number for 36 hours, so the edit screen and the reminder find it ready. It is cached for 12 hours per version.
 - The renewal cost.
 
 A plugin with no shortcode or block, such as a caching plugin, says its use cannot be seen in the content. Settings changes are not tracked. **Let it lapse** (or `wp axle-license-tracker usage <component> --lapse`) ignores the license with a note, so no more reminders come and it leaves the totals. The notice has Undo.
