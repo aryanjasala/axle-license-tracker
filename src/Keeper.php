@@ -87,6 +87,7 @@ class Keeper implements Service {
 	 */
 	public function register(): void {
 		add_action( 'axle_license_tracker_detected', array( $this, 'detected' ) );
+		add_action( 'deleted_plugin', array( $this, 'deleted' ), 10, 2 );
 		add_action( 'axle_license_tracker_edit_cards', array( $this, 'card' ) );
 		add_action( 'admin_post_' . self::TOGGLE, array( $this, 'handle_toggle' ) );
 		add_action( 'admin_post_' . self::FETCH, array( $this, 'handle_fetch' ) );
@@ -245,6 +246,7 @@ class Keeper implements Service {
 		if ( ! $cron && ! $cli ) {
 			return;
 		}
+		$this->prune( (array) $rows );
 		$done = 0;
 		foreach ( (array) $rows as $id => $row ) {
 			if ( ! is_array( $row ) || ! $this->enabled( (string) $id ) ) {
@@ -257,6 +259,39 @@ class Keeper implements Service {
 			if ( '' === $this->why_not( $row ) ) {
 				$this->keep( $row );
 				++$done;
+			}
+		}
+	}
+
+	/**
+	 * A plugin was deleted: its kept package goes with it.
+	 *
+	 * @param mixed $file    Plugin file.
+	 * @param mixed $deleted Whether the delete worked.
+	 */
+	public function deleted( $file, $deleted = true ): void {
+		if ( ! $deleted || ! is_string( $file ) || '' === $file ) {
+			return;
+		}
+		if ( $this->licenses->find( 'plugin:' . $file ) ) {
+			$this->discard( 'plugin:' . $file );
+		}
+	}
+
+	/**
+	 * Deletes the kept packages of plugins that are no longer installed.
+	 * Catches deletes made by hand, over FTP, or on another site of a network.
+	 *
+	 * @param array $rows Every installed component, by id. An empty list means the scan failed, so nothing is pruned.
+	 */
+	private function prune( array $rows ): void {
+		if ( ! $rows ) {
+			return;
+		}
+		foreach ( array_keys( $this->licenses->all() ) as $id ) {
+			$id = (string) $id;
+			if ( 0 === strpos( $id, 'plugin:' ) && ! isset( $rows[ $id ] ) ) {
+				$this->discard( $id );
 			}
 		}
 	}
