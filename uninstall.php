@@ -52,6 +52,7 @@ function axle_license_tracker_uninstall_site(): void {
 	wp_clear_scheduled_hook( 'axle_license_tracker_daily' );
 	wp_clear_scheduled_hook( 'axle_license_tracker_scan' );
 	wp_clear_scheduled_hook( 'axle_license_tracker_hub_sync' );
+	wp_unschedule_hook( 'axle_license_tracker_keep_job' );
 
 	// Kept plugin packages: the random folders and the folder itself.
 	$axle_license_tracker_uploads = wp_upload_dir( null, false );
