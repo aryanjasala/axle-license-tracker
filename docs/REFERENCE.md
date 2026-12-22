@@ -162,7 +162,7 @@ Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <componen
 3. It is stored in `uploads/axle-license-tracker/<random>/<random>.zip` with deny files for Apache and IIS and an index file. The random names are what protects it on a server that ignores those files. It is only served through admin-post, for people with `update_plugins`, with a nonce.
 4. A new version replaces the old one. All kept packages together stay under a disk budget.
 
-**Install the kept version** runs core's plugin upgrader on a copy of the zip, after checking its checksum and header again. Rehearse the update first if you can. Only plugins are kept, not themes. Nothing is kept without the opt-in, and turning it off deletes the file. At most 3 packages are fetched per daily run.
+**Install the kept version** runs core's plugin upgrader on a copy of the zip, after checking its checksum and header again. Rehearse the update first if you can. Only plugins are kept, not themes. Nothing is kept without the opt-in, and turning it off deletes the file. So does deleting the plugin, and the daily run removes the packages of plugins that are no longer installed, so they stop counting against the disk budget. At most 3 packages are fetched per daily run.
 
 ## Hooks
 
