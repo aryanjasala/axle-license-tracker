@@ -115,7 +115,14 @@ class Reminders implements Service {
 
 			// Renewal reminders: the tightest reminder day the date is within, once.
 			$days = $this->tracker->reminder_days( (string) $row['cycle'] );
-			if ( null !== $row['days_left'] && $row['days_left'] >= 0 && 'lifetime' !== $row['cycle'] ) {
+			/**
+			 * Filters whether the renewal reminders of a license stop for now, for example because its owner answered.
+			 *
+			 * @param bool  $skip Default false.
+			 * @param array $row  Component row.
+			 */
+			$paused = (bool) apply_filters( 'axle_license_tracker_skip_reminder', false, $row );
+			if ( ! $paused && null !== $row['days_left'] && $row['days_left'] >= 0 && 'lifetime' !== $row['cycle'] ) {
 				$due = null;
 				foreach ( $days as $threshold ) {
 					if ( $row['days_left'] <= $threshold ) {
