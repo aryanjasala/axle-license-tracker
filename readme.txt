@@ -171,7 +171,7 @@ No. Only the short fingerprint before and after, who made the change and when. T
 
 = How does it know if a plugin is still used? =
 
-From when the plugin was switched on or off, and from the shortcodes and blocks it registers: it counts the published, scheduled and private posts that hold one. A plugin with neither, such as a caching plugin, cannot be seen this way, and the screen says so. It does not read settings.
+From when the plugin was switched on or off, and from the shortcodes and blocks it registers: it counts the published, scheduled and private posts that hold one. A plugin with neither, such as a caching plugin, cannot be seen this way, and the screen says so. So does a plugin that keeps its data in fields, forms or settings, such as ACF PRO or a form builder: it is never shown as unused because no post holds its shortcode, and its reminder does not suggest letting it lapse. It does not read settings.
 
 = Is the kept package safe? =
 
