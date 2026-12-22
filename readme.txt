@@ -103,7 +103,7 @@ Every default, limit, list and message has a filter, and every change fires an a
 
 Only when you turn the hub on and add a site. Then, about once a day for each site you added, this site sends one read-only request to that site's `/wp-json/axle-license-tracker/v1/report` (or `?rest_route=`) address, with the user name and application password you gave it, over https, following no redirects. The answer lists product names, license states, renewal dates, costs and key fingerprints, never license keys. Nothing is sent to anyone else, and you choose every address. There is no third-party service: each address is a WordPress site you run or look after, with this plugin installed.
 
-Only when you turn on "Keep the newest version" for a plugin. Then, in the last days before its license ends, this site downloads that plugin's newest package from the address the plugin's own updater already put in WordPress's update data, with WordPress's own download function. That is the same request WordPress would make to update the plugin, to the vendor's own server. Nothing else is sent. The file is kept in a private folder under uploads.
+Only when you turn on "Keep the newest version" for a plugin. Then, in the last days before its license ends, this site downloads that plugin's newest package from the address the plugin's own updater already put in WordPress's update data, with WordPress's own download function. That is the same request WordPress would make to update the plugin, to the vendor's own server. Nothing else is sent. The file is kept in a private folder under uploads. The plugin never installs or updates anything on its own. A person who can update plugins can choose to install the kept file on this same site from Plugins > Licenses, which runs WordPress's own plugin upgrader on that local file, with its usual backup of the old folder. No code is loaded from anywhere but the vendor's package that this site already holds.
 
 With the hub off and keeping off, the plugin makes no requests of its own. "Check again" asks WordPress to check for plugin and theme updates, which WordPress does twice a day anyway; that request goes to WordPress.org and to any vendor updater already installed on the site.
 
@@ -163,7 +163,7 @@ Only people who can use Update Rehearsal on the main site, when it is active. Ot
 
 = Why does it say my site is a copy? =
 
-The plugin remembers the address where it first saw each license key. If the same key is read on another address, or the site says it is staging or a development site, the license is flagged, because some vendors count every address that uses a key as another site. Each vendor has its own fix, shown on the edit screen. If your own domain changed, choose "This is the real address".
+The plugin remembers the address where it first saw each license key. If the same key is read on another address, or the site says it is staging or a development site, the license is flagged, because some vendors count every address that uses a key as another site. Each vendor has its own fix, shown on the edit screen. If your own domain changed, choose "This is the real address". The address compared is the one in Settings > General, so a plugin that changes the front-end address by language does not trigger it. If this plugin was first switched on on a staging copy that was cloned earlier, the staging address is what it recorded as the first one, so only the staging check can flag it.
 
 = Is a license key stored when it changes? =
 
@@ -176,6 +176,10 @@ From when the plugin was switched on or off, and from the shortcodes and blocks 
 = Is the kept package safe? =
 
 It is a copy of what the vendor's updater would have installed. Before it is kept, the zip must open, hold no unsafe paths, be under the size limit and carry the version the vendor offered. It sits in a folder with a random name under uploads, with deny files for Apache and IIS, and is only handed out through the admin to people who can update plugins. Turning the option off deletes it. Only plugins are kept, not themes, and the PHP zip extension must be available.
+
+= Does it install plugins by itself? =
+
+No. Keeping only saves the file. Installing it is a button on the license's edit screen, behind a confirm step, for people who can update plugins. It uses WordPress's own plugin upgrader on the saved file, the same way an update does, and puts the old folder back if the copy fails. The plugin cannot install anything else, and nothing is installed from a remote address.
 
 = Does it slow down the site? =
 

@@ -25,6 +25,7 @@ class Usage implements Service {
 	public const MAP      = '_axle_license_usage_map';
 	public const LAPSE    = 'axle_license_tracker_let_lapse';
 	public const UNLAPSE  = 'axle_license_tracker_unlapse';
+	public const LAPSED   = '_axle_license_lapsed';
 
 	/**
 	 * Rows.
@@ -58,6 +59,7 @@ class Usage implements Service {
 		add_action( 'activated_plugin', array( $this, 'activated' ) );
 		add_action( 'deactivated_plugin', array( $this, 'deactivated' ) );
 		add_action( 'axle_license_tracker_detected', array( $this, 'detected' ) );
+		add_action( 'axle_license_tracker_ignored', array( $this, 'forget_lapse' ) );
 		add_filter( 'axle_license_tracker_renewal_lines', array( $this, 'renewal_lines' ), 10, 2 );
 		add_action( 'axle_license_tracker_edit_cards', array( $this, 'card' ) );
 		add_action( 'admin_post_' . self::LAPSE, array( $this, 'handle_lapse' ) );
@@ -444,10 +446,17 @@ class Usage implements Service {
 	/**
 	 * Lets a license lapse on purpose: it is ignored, with a note.
 	 *
+	 * A license that is ignored already is left alone, so its own note and
+	 * author stay and Undo cannot un-ignore it.
+	 *
 	 * @param array $row     Row.
 	 * @param int   $user_id Who.
+	 * @return bool False when the license was ignored already.
 	 */
-	public function lapse( array $row, int $user_id ): void {
+	public function lapse( array $row, int $user_id ): bool {
+		if ( ! empty( $row['ignored'] ) ) {
+			return false;
+		}
 		$this->tracker->ignore(
 			(string) $row['id'],
 			true,
@@ -455,6 +464,7 @@ class Usage implements Service {
 			sprintf( __( 'Let it lapse (%s).', 'axle-license-tracker' ), Format::day( time() ) ),
 			$user_id
 		);
+		$this->licenses->set_meta( (string) $row['id'], self::LAPSED, 1 );
 
 		/**
 		 * Fires when a person lets a license lapse on purpose.
@@ -463,6 +473,37 @@ class Usage implements Service {
 		 * @param int   $user_id Who.
 		 */
 		do_action( 'axle_license_tracker_let_lapse', $row, $user_id );
+
+		return true;
+	}
+
+	/**
+	 * Undoes "Let it lapse": the license is tracked again.
+	 *
+	 * @param array $row     Row.
+	 * @param int   $user_id Who.
+	 * @return bool False when this license was not let lapse, so nothing changed.
+	 */
+	public function unlapse( array $row, int $user_id ): bool {
+		$id = (string) $row['id'];
+		if ( empty( $row['ignored'] ) || ! $this->licenses->meta( $id, self::LAPSED, false ) ) {
+			return false;
+		}
+		$this->tracker->ignore( $id, false, '', $user_id );
+
+		return true;
+	}
+
+	/**
+	 * Any change to the ignore state ends a "let it lapse" mark. lapse() sets it again after.
+	 *
+	 * @param mixed $id Component id.
+	 */
+	public function forget_lapse( $id ): void {
+		$id = (string) $id;
+		if ( $this->licenses->find( $id ) ) {
+			$this->licenses->set_meta( $id, self::LAPSED, null );
+		}
 	}
 
 	/**
@@ -499,7 +540,11 @@ class Usage implements Service {
 			Admin\Parts::redirect( array(), 'error', Messages::get( 'not_found' ) );
 			return;
 		}
-		$this->lapse( $row, get_current_user_id() );
+		if ( ! $this->lapse( $row, get_current_user_id() ) ) {
+			/* translators: %s: plugin or theme name. */
+			Admin\Parts::redirect( array(), 'error', sprintf( __( '%s is ignored already, so it was left as it is.', 'axle-license-tracker' ), $row['name'] ) );
+			return;
+		}
 		Admin\Parts::redirect(
 			array(),
 			'success',
@@ -521,7 +566,11 @@ class Usage implements Service {
 			Admin\Parts::redirect( array(), 'error', Messages::get( 'not_found' ) );
 			return;
 		}
-		$this->tracker->ignore( $id, false, '', get_current_user_id() );
+		if ( ! $this->unlapse( $row, get_current_user_id() ) ) {
+			/* translators: %s: plugin or theme name. */
+			Admin\Parts::redirect( array(), 'error', sprintf( __( '%s was not let lapse here, so it was left as it is.', 'axle-license-tracker' ), $row['name'] ) );
+			return;
+		}
 		/* translators: %s: plugin or theme name. */
 		Admin\Parts::redirect( array(), 'success', sprintf( __( '%s is tracked again.', 'axle-license-tracker' ), $row['name'] ) );
 	}
