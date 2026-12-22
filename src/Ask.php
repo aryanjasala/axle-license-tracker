@@ -122,6 +122,10 @@ class Ask implements Service {
 	 */
 	public function set_enabled( string $id, bool $on ): void {
 		$this->licenses->set_meta( $id, self::OPT_IN, $on ? 1 : null );
+		if ( ! $on ) {
+			// Stop asking also ends a link that is out already.
+			$this->licenses->set_meta( $id, self::TOKEN, null );
+		}
 	}
 
 	/**
@@ -375,6 +379,10 @@ class Ask implements Service {
 
 		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One email to the license owner a person entered, once for each renewal date.
 		$ok = wp_mail( (string) $row['owner_email'], $email['subject'], $email['body'] );
+		if ( ! $ok ) {
+			// A link nobody received must not count as asked: the next run tries again.
+			delete_post_meta( $post_id, self::TOKEN );
+		}
 
 		/**
 		 * Fires after the owner was asked.

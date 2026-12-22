@@ -163,4 +163,58 @@ final class AskTest extends LicenseTestCase {
 			$this->assertNotSame( '', Ask::reason_text( $reason ), $reason );
 		}
 	}
+
+	/**
+	 * Stubs what send() calls, with the mail result.
+	 *
+	 * @param bool $result What wp_mail() answers.
+	 */
+	private function mailer( bool $result ): void {
+		Functions\when( 'get_bloginfo' )->justReturn( 'Example' );
+		Functions\when( 'add_query_arg' )->alias(
+			static function ( $args, $url ) {
+				return $url . '?' . http_build_query( $args );
+			}
+		);
+		Functions\when( 'get_post_type' )->justReturn( Licenses::POST_TYPE );
+		Functions\when( 'wp_mail' )->justReturn( $result );
+	}
+
+	public function test_a_failed_email_does_not_count_as_asked(): void {
+		$this->mailer( false );
+		$tracker = Mockery::mock( Tracker::class );
+		$ask     = new Ask( $tracker, $this->licenses, new Usage( $tracker, $this->licenses ) );
+		$row     = $this->row( array( 'cost' => null, 'currency' => 'USD' ) );
+
+		$this->assertFalse( $ask->send( $row ) );
+
+		$ask->set_enabled( self::ID, true );
+		$this->assertSame( '', $ask->why_not( $row ), 'The next run asks again.' );
+	}
+
+	public function test_a_successful_email_counts_as_asked(): void {
+		$this->mailer( true );
+		$tracker = Mockery::mock( Tracker::class );
+		$ask     = new Ask( $tracker, $this->licenses, new Usage( $tracker, $this->licenses ) );
+		$row     = $this->row( array( 'cost' => null, 'currency' => 'USD' ) );
+
+		$this->assertTrue( $ask->send( $row ) );
+
+		$ask->set_enabled( self::ID, true );
+		$this->assertSame( 'asked', $ask->why_not( $row ) );
+	}
+
+	public function test_stopping_ends_a_link_that_is_out(): void {
+		$this->mailer( true );
+		$tracker = Mockery::mock( Tracker::class );
+		$ask     = new Ask( $tracker, $this->licenses, new Usage( $tracker, $this->licenses ) );
+		$row     = $this->row( array( 'cost' => null, 'currency' => 'USD' ) );
+		$ask->set_enabled( self::ID, true );
+		$ask->send( $row );
+
+		$ask->set_enabled( self::ID, false );
+		$ask->set_enabled( self::ID, true );
+
+		$this->assertSame( '', $ask->why_not( $row ), 'A new link can be sent, the old one is gone.' );
+	}
 }
