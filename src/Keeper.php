@@ -822,7 +822,10 @@ class Keeper implements Service {
 		nocache_headers();
 		header( 'Content-Type: application/zip' );
 		header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( (string) $row['slug'] . '-' . $kept['version'] . '.zip' ) . '"' );
-		header( 'Content-Length: ' . (int) filesize( $path ) );
+		Download::prepare_stream();
+		if ( ! Download::compressing() ) {
+			header( 'Content-Length: ' . (int) filesize( $path ) );
+		}
 		Download::send_file( $path );
 		exit;
 	}
