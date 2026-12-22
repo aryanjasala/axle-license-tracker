@@ -15,6 +15,7 @@ use AryanX\Axle\LicenseTracker\Hub\Hub;
 use AryanX\Axle\LicenseTracker\KeyHistory;
 use AryanX\Axle\LicenseTracker\Keeper;
 use AryanX\Axle\LicenseTracker\MarkRenewed;
+use AryanX\Axle\LicenseTracker\Readiness;
 use AryanX\Axle\LicenseTracker\Reminders;
 use AryanX\Axle\LicenseTracker\Report;
 use AryanX\Axle\LicenseTracker\Tracker;
@@ -103,6 +104,13 @@ final class Command {
 	private ?Keeper $keeper;
 
 	/**
+	 * The upgrade check.
+	 *
+	 * @var Readiness|null
+	 */
+	private ?Readiness $readiness;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Tracker          $tracker   Rows.
@@ -115,8 +123,9 @@ final class Command {
 	 * @param KeyHistory|null  $keys      Key changes.
 	 * @param Usage|null       $usage     Usage at renewal time.
 	 * @param Keeper|null      $keeper    Kept packages.
+	 * @param Readiness|null   $readiness The upgrade check.
 	 */
-	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub, ?MarkRenewed $mark = null, ?Copies $copies = null, ?KeyHistory $keys = null, ?Usage $usage = null, ?Keeper $keeper = null ) {
+	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub, ?MarkRenewed $mark = null, ?Copies $copies = null, ?KeyHistory $keys = null, ?Usage $usage = null, ?Keeper $keeper = null, ?Readiness $readiness = null ) {
 		$this->tracker   = $tracker;
 		$this->details   = $details;
 		$this->reminders = $reminders;
@@ -127,6 +136,7 @@ final class Command {
 		$this->keys      = $keys;
 		$this->usage     = $usage;
 		$this->keeper    = $keeper;
+		$this->readiness = $readiness;
 	}
 
 	/**
@@ -692,6 +702,45 @@ final class Command {
 		$facts = $this->usage->summary( $row );
 		\WP_CLI::log( Usage::sentence( $facts, $row['name'] ) );
 		\WP_CLI::log( sprintf( 'verdict: %1$s, posts: %2$s, shortcodes: %3$d, blocks: %4$d', $facts['verdict'], null === $facts['posts'] ? 'unknown' : (string) $facts['posts'], $facts['shortcodes'], $facts['blocks'] ) );
+	}
+
+	/**
+	 * Lists the premium plugins that are stuck on their version and whether they can follow an upgrade.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--php=<version>]
+	 * : PHP version you are moving to, such as 8.4. Default 8.4.
+	 *
+	 * [--wp=<version>]
+	 * : WordPress version you are moving to. Default the installed one.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml. Default table.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-license-tracker upgrade --php=8.4 --format=csv > upgrade-check.csv
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function upgrade( $args, $assoc_args ): void {
+		unset( $args );
+		if ( ! $this->readiness ) {
+			\WP_CLI::error( 'Not available.' );
+		}
+		$target = Readiness::targets( (string) \WP_CLI\Utils\get_flag_value( $assoc_args, 'php', '' ), (string) \WP_CLI\Utils\get_flag_value( $assoc_args, 'wp', '' ) );
+		$result = $this->readiness->build( $target['php'], $target['wp'] );
+		$rows   = array();
+		foreach ( $result['rows'] as $row ) {
+			$row['problems'] = implode( ' ', $row['signals'] );
+			$rows[]          = $row;
+		}
+		\WP_CLI\Utils\format_items( (string) \WP_CLI\Utils\get_flag_value( $assoc_args, 'format', 'table' ), $rows, array( 'name', 'version', 'state', 'verdict', 'problems' ) );
+		if ( $result['unscanned'] > 0 ) {
+			\WP_CLI::warning( sprintf( '%d plugin(s) were not read in time. Run it again to read them.', $result['unscanned'] ) );
+		}
 	}
 
 	/**
