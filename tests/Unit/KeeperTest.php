@@ -174,4 +174,21 @@ final class KeeperTest extends LicenseTestCase {
 			$this->assertNotSame( '', Keeper::reason_text( $reason ), $reason );
 		}
 	}
+
+	public function test_the_install_moves_the_old_folder_to_core_backup(): void {
+		defined( 'WP_PLUGIN_DIR' ) || define( 'WP_PLUGIN_DIR', '/var/www/wp-content/plugins' );
+
+		$args = Keeper::upgrade_args( 'forms/forms.php', 'marker' );
+
+		$this->assertSame( 'marker', $args['package'] );
+		$this->assertTrue( $args['clear_destination'] );
+		$this->assertSame( array( 'slug' => 'forms', 'src' => WP_PLUGIN_DIR, 'dir' => 'plugins' ), $args['hook_extra']['temp_backup'] );
+		$this->assertSame( 'forms/forms.php', $args['hook_extra']['plugin'] );
+	}
+
+	public function test_a_single_file_plugin_has_no_backup_folder(): void {
+		defined( 'WP_PLUGIN_DIR' ) || define( 'WP_PLUGIN_DIR', '/var/www/wp-content/plugins' );
+
+		$this->assertArrayNotHasKey( 'temp_backup', Keeper::upgrade_args( 'hello.php', 'marker' )['hook_extra'] );
+	}
 }
