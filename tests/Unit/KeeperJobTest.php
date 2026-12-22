@@ -8,6 +8,7 @@
 namespace AryanX\Axle\LicenseTracker\Tests\Unit;
 
 use AryanX\Axle\LicenseTracker\Keeper;
+use AryanX\Axle\LicenseTracker\Licenses;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 
@@ -32,6 +33,9 @@ final class KeeperJobTest extends LicenseTestCase {
 			}
 		);
 		$keeper->shouldNotReceive( 'keep' );
+		$ref = new \ReflectionProperty( Keeper::class, 'licenses' );
+		$ref->setAccessible( true );
+		$ref->setValue( $keeper, new Licenses() );
 
 		return $keeper;
 	}
