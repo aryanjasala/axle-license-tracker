@@ -151,7 +151,7 @@ The edit screen and every renewal reminder say whether the product is still used
 - How many published, scheduled and private posts hold one of its shortcodes or blocks. These are the ones registered by code inside the plugin's own folder, read while it is active and kept with the record, so they are known after it is switched off. It is one counted query, cached for 12 hours per version.
 - The renewal cost.
 
-A plugin with no shortcode or block, such as a caching plugin, says its use cannot be seen in the content. Settings changes are not tracked. **Let it lapse** (or `wp axle-license-tracker usage <component> --lapse`) ignores the license with a note, so no more reminders come and it leaves the totals. The notice has Undo.
+A plugin with no shortcode or block, such as a caching plugin, says its use cannot be seen in the content. Settings changes are not tracked. **Let it lapse** (or `wp axle-license-tracker usage <component> --lapse`) ignores the license with a note, so no more reminders come and it leaves the totals. The notice has Undo. A license that is ignored already is left alone, and Undo (or `--undo`) only reverses a "Let it lapse", so an ignore you set on purpose keeps its note and stays.
 
 ## Keeping the update the license paid for
 
