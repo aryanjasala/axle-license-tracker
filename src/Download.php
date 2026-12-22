@@ -32,6 +32,26 @@ final class Download {
 	}
 
 	/**
+	 * Whether the server compresses the response, which makes a Content-Length header wrong.
+	 *
+	 * @return bool
+	 */
+	public static function compressing(): bool {
+		$value = strtolower( (string) ini_get( 'zlib.output_compression' ) );
+
+		return '' !== $value && ! in_array( $value, array( '0', 'off', 'false', 'no' ), true );
+	}
+
+	/**
+	 * Drops output buffers other code opened, so a big file is streamed as it is.
+	 */
+	public static function prepare_stream(): void {
+		while ( ob_get_level() > 0 && @ob_end_clean() ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Same loop as core's export: a buffer that refuses to close ends it.
+			continue;
+		}
+	}
+
+	/**
 	 * Streams a file on disk to the response, without reading it into memory.
 	 *
 	 * @param string $path File.

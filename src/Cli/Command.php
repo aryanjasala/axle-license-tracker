@@ -16,6 +16,7 @@ use AryanX\Axle\LicenseTracker\Hub\Hub;
 use AryanX\Axle\LicenseTracker\KeyHistory;
 use AryanX\Axle\LicenseTracker\Keeper;
 use AryanX\Axle\LicenseTracker\MarkRenewed;
+use AryanX\Axle\LicenseTracker\Readiness;
 use AryanX\Axle\LicenseTracker\Reminders;
 use AryanX\Axle\LicenseTracker\Report;
 use AryanX\Axle\LicenseTracker\Tracker;
@@ -111,6 +112,13 @@ final class Command {
 	private ?Ask $ask;
 
 	/**
+	 * The upgrade check.
+	 *
+	 * @var Readiness|null
+	 */
+	private ?Readiness $readiness;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Tracker          $tracker   Rows.
@@ -124,8 +132,9 @@ final class Command {
 	 * @param Usage|null       $usage     Usage at renewal time.
 	 * @param Keeper|null      $keeper    Kept packages.
 	 * @param Ask|null         $ask       Asking the owner.
+	 * @param Readiness|null   $readiness The upgrade check.
 	 */
-	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub, ?MarkRenewed $mark = null, ?Copies $copies = null, ?KeyHistory $keys = null, ?Usage $usage = null, ?Keeper $keeper = null, ?Ask $ask = null ) {
+	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub, ?MarkRenewed $mark = null, ?Copies $copies = null, ?KeyHistory $keys = null, ?Usage $usage = null, ?Keeper $keeper = null, ?Ask $ask = null, ?Readiness $readiness = null ) {
 		$this->tracker   = $tracker;
 		$this->details   = $details;
 		$this->reminders = $reminders;
@@ -137,6 +146,7 @@ final class Command {
 		$this->usage     = $usage;
 		$this->keeper    = $keeper;
 		$this->ask       = $ask;
+		$this->readiness = $readiness;
 	}
 
 	/**
@@ -690,12 +700,16 @@ final class Command {
 			\WP_CLI::error( 'Not available.' );
 		}
 		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'lapse', false ) ) {
-			$this->usage->lapse( $row, get_current_user_id() );
+			if ( ! $this->usage->lapse( $row, get_current_user_id() ) ) {
+				\WP_CLI::error( sprintf( '%s is ignored already, so it was left as it is.', $row['name'] ) );
+			}
 			\WP_CLI::success( sprintf( '%s will lapse: it is ignored. Undo with --undo.', $row['name'] ) );
 			return;
 		}
 		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'undo', false ) ) {
-			$this->tracker->ignore( $row['id'], false, '', get_current_user_id() );
+			if ( ! $this->usage->unlapse( $row, get_current_user_id() ) ) {
+				\WP_CLI::error( sprintf( '%s was not let lapse, so it was left as it is.', $row['name'] ) );
+			}
 			\WP_CLI::success( sprintf( 'Tracking %s again.', $row['name'] ) );
 			return;
 		}
@@ -767,6 +781,45 @@ final class Command {
 		$reason = $this->ask->why_not( $row );
 		if ( '' !== $reason ) {
 			\WP_CLI::log( Ask::reason_text( $reason ) );
+		}
+	}
+
+	/**
+	 * Lists the premium plugins that are stuck on their version and whether they can follow an upgrade.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--php=<version>]
+	 * : PHP version you are moving to, such as 8.4. Default 8.4.
+	 *
+	 * [--wp=<version>]
+	 * : WordPress version you are moving to. Default the installed one.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml. Default table.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-license-tracker upgrade --php=8.4 --format=csv > upgrade-check.csv
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function upgrade( $args, $assoc_args ): void {
+		unset( $args );
+		if ( ! $this->readiness ) {
+			\WP_CLI::error( 'Not available.' );
+		}
+		$target = Readiness::targets( (string) \WP_CLI\Utils\get_flag_value( $assoc_args, 'php', '' ), (string) \WP_CLI\Utils\get_flag_value( $assoc_args, 'wp', '' ) );
+		$result = $this->readiness->build( $target['php'], $target['wp'] );
+		$rows   = array();
+		foreach ( $result['rows'] as $row ) {
+			$row['problems'] = implode( ' ', $row['signals'] );
+			$rows[]          = $row;
+		}
+		\WP_CLI\Utils\format_items( (string) \WP_CLI\Utils\get_flag_value( $assoc_args, 'format', 'table' ), $rows, array( 'name', 'version', 'state', 'verdict', 'problems' ) );
+		if ( $result['unscanned'] > 0 ) {
+			\WP_CLI::warning( sprintf( '%d plugin(s) were not read in time. Run it again to read them.', $result['unscanned'] ) );
 		}
 	}
 

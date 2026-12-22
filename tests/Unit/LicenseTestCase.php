@@ -100,6 +100,7 @@ abstract class LicenseTestCase extends TestCase {
 			}
 		);
 		Functions\when( 'home_url' )->justReturn( 'https://example.com/' );
+		$this->options['home'] = 'https://example.com/';
 		Functions\when( 'get_bloginfo' )->justReturn( 'Example' );
 		Functions\when( 'wp_specialchars_decode' )->returnArg();
 		Functions\when( 'get_site_transient' )->alias(

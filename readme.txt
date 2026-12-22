@@ -58,6 +58,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 * **Still worth renewing?** Each renewal reminder and the edit screen say whether the product is active and since when, how many posts use its shortcodes or blocks, and what it costs. "Let it lapse" ignores the license with a note and can be undone.
 * **Keep the update the license paid for.** Turn it on for a plugin and, in the last days before its license ends, the newest version the vendor offers is saved privately on the site. If the license lapses, that version can still be downloaded or installed.
 * **Ask the owner.** Turn it on for a license with an owner email and, in the last days before the renewal, the owner gets one email with a private link. The page has two buttons, Renew it and Let it lapse. The answer is saved on the license, Let it lapse ignores it with a note you can undo, and reminders stop for that renewal. The link works once, opening it changes nothing, and it never touches the license itself.
+* **Before an upgrade.** Plugins > Licenses > Upgrade: choose the PHP and WordPress version you are moving to. Premium plugins whose license lapsed cannot get a fix, so the list shows which of them declare a newer requirement or use code the new PHP removed, and downloads as CSV for a client. It only reads files. It never runs a plugin and sends nothing.
 
 **Subscribe your calendar:**
 
@@ -94,6 +95,7 @@ The plugin never stores, shows, sends or logs a license key. It reads a vendor's
 * `wp axle-license-tracker ignore <component> [--note=] [--undo]`, `renewed <component> [--undo]` and `remind [--dry-run]`.
 * `wp axle-license-tracker costs [--months=12] [--sites] [--format=csv]` for what the next months cost.
 * `wp axle-license-tracker ask <component> [--on|--off] [--send] [--clear]` asks the owner whether to renew.
+* `wp axle-license-tracker upgrade [--php=8.4] [--wp=7.2] [--format=csv]` lists premium plugins that cannot be updated and whether they can follow an upgrade.
 * `wp axle-license-tracker copies [--accept]`, `keys <component>`, `usage <component> [--lapse|--undo]` and `keep <component> [--on|--off] [--now] [--install]`.
 * `wp axle-license-tracker hub add|list|remove|sync|licenses|enable|disable` for the hub, and `feed status|enable|disable|regenerate` for the calendar feed.
 
@@ -105,7 +107,7 @@ Every default, limit, list and message has a filter, and every change fires an a
 
 Only when you turn the hub on and add a site. Then, about once a day for each site you added, this site sends one read-only request to that site's `/wp-json/axle-license-tracker/v1/report` (or `?rest_route=`) address, with the user name and application password you gave it, over https, following no redirects. The answer lists product names, license states, renewal dates, costs and key fingerprints, never license keys. Nothing is sent to anyone else, and you choose every address. There is no third-party service: each address is a WordPress site you run or look after, with this plugin installed.
 
-Only when you turn on "Keep the newest version" for a plugin. Then, in the last days before its license ends, this site downloads that plugin's newest package from the address the plugin's own updater already put in WordPress's update data, with WordPress's own download function. That is the same request WordPress would make to update the plugin, to the vendor's own server. Nothing else is sent. The file is kept in a private folder under uploads.
+Only when you turn on "Keep the newest version" for a plugin. Then, in the last days before its license ends, this site downloads that plugin's newest package from the address the plugin's own updater already put in WordPress's update data, with WordPress's own download function. That is the same request WordPress would make to update the plugin, to the vendor's own server. Nothing else is sent. The file is kept in a private folder under uploads. The plugin never installs or updates anything on its own. A person who can update plugins can choose to install the kept file on this same site from Plugins > Licenses, which runs WordPress's own plugin upgrader on that local file, with its usual backup of the old folder. No code is loaded from anywhere but the vendor's package that this site already holds.
 
 With the hub off and keeping off, the plugin makes no requests of its own. "Check again" asks WordPress to check for plugin and theme updates, which WordPress does twice a day anyway; that request goes to WordPress.org and to any vendor updater already installed on the site.
 
@@ -165,7 +167,7 @@ Only people who can use Update Rehearsal on the main site, when it is active. Ot
 
 = Why does it say my site is a copy? =
 
-The plugin remembers the address where it first saw each license key. If the same key is read on another address, or the site says it is staging or a development site, the license is flagged, because some vendors count every address that uses a key as another site. Each vendor has its own fix, shown on the edit screen. If your own domain changed, choose "This is the real address".
+The plugin remembers the address where it first saw each license key. If the same key is read on another address, or the site says it is staging or a development site, the license is flagged, because some vendors count every address that uses a key as another site. Each vendor has its own fix, shown on the edit screen. If your own domain changed, choose "This is the real address". The address compared is the one in Settings > General, so a plugin that changes the front-end address by language does not trigger it. If this plugin was first switched on on a staging copy that was cloned earlier, the staging address is what it recorded as the first one, so only the staging check can flag it.
 
 = Is a license key stored when it changes? =
 
@@ -173,7 +175,7 @@ No. Only the short fingerprint before and after, who made the change and when. T
 
 = How does it know if a plugin is still used? =
 
-From when the plugin was switched on or off, and from the shortcodes and blocks it registers: it counts the published, scheduled and private posts that hold one. A plugin with neither, such as a caching plugin, cannot be seen this way, and the screen says so. It does not read settings.
+From when the plugin was switched on or off, and from the shortcodes and blocks it registers: it counts the published, scheduled and private posts that hold one. A plugin with neither, such as a caching plugin, cannot be seen this way, and the screen says so. So does a plugin that keeps its data in fields, forms or settings, such as ACF PRO or a form builder: it is never shown as unused because no post holds its shortcode, and its reminder does not suggest letting it lapse. It does not read settings.
 
 = Is the kept package safe? =
 
@@ -182,6 +184,14 @@ It is a copy of what the vendor's updater would have installed. Before it is kep
 = Is the owner link safe to send? =
 
 The link holds a record number and 32 random characters, and only a hash of those is stored. It works once and expires a few days after the renewal date. Opening it changes nothing: the answer needs a button press, so a mail scanner that opens every link cannot answer. After five wrong guesses the link is locked. The page shows the product name, the renewal date and the cost, and the answer only records a choice or ignores the license, which you can undo. It never touches the license, a key or the vendor.
+
+= How reliable is the upgrade check? =
+
+It reads what each plugin declares and tokenises its PHP files for functions and syntax that newer PHP removed or deprecated. It never runs a plugin. That finds signs of trouble, not proof: a plugin with nothing found can still fail at run time, and one with a finding may guard it. Treat "Stuck and not ready" as the list to test first on a staging copy.
+
+= Does it install plugins by itself? =
+
+No. Keeping only saves the file. Installing it is a button on the license's edit screen, behind a confirm step, for people who can update plugins. It uses WordPress's own plugin upgrader on the saved file, the same way an update does, and puts the old folder back if the copy fails. The plugin cannot install anything else, and nothing is installed from a remote address.
 
 = Does it slow down the site? =
 

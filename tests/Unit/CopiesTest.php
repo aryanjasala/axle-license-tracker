@@ -121,7 +121,7 @@ final class CopiesTest extends LicenseTestCase {
 		$this->assertSame( 'example.com', $this->options[ Copies::OPTION ] );
 
 		// The same key on another address keeps its first address.
-		Functions\when( 'home_url' )->justReturn( 'https://staging.example.com/' );
+		$this->options['home'] = 'https://staging.example.com/';
 		$copies->detected( array( self::ID => $this->row() ) );
 		$this->assertSame( 'example.com', Copies::stored( $licenses, self::ID )['host'] );
 
@@ -137,7 +137,7 @@ final class CopiesTest extends LicenseTestCase {
 		$copies = new Copies( $tracker, $licenses );
 		$copies->detected( array( self::ID => $this->row() ) );
 
-		Functions\when( 'home_url' )->justReturn( 'https://new.example.org/' );
+		$this->options['home'] = 'https://new.example.org/';
 		\Brain\Monkey\Actions\expectDone( 'axle_license_tracker_home_accepted' )->once()->with( 'new.example.org', 1, 7 );
 
 		$this->assertSame( 1, $copies->accept( 7 ) );
