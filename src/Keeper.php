@@ -600,6 +600,10 @@ class Keeper implements Service {
 		};
 		add_filter( 'upgrader_pre_download', $filter, 10, 2 );
 
+		$file    = (string) $row['file'];
+		$active  = is_plugin_active( $file );
+		$network = is_plugin_active_for_network( $file );
+
 		$upgrader = new \Plugin_Upgrader( new \Automatic_Upgrader_Skin() );
 		$upgrader->init();
 		$upgrader->upgrade_strings();
@@ -610,13 +614,19 @@ class Keeper implements Service {
 		add_filter( 'upgrader_clear_destination', array( $upgrader, 'delete_old_plugin' ), 10, 4 );
 		add_filter( 'upgrader_post_install', array( $upgrader, 'active_after' ), 10, 2 );
 
-		$result = $upgrader->run( self::upgrade_args( (string) $row['file'], $marker ) );
+		$result = $upgrader->run( self::upgrade_args( $file, $marker ) );
 
 		remove_filter( 'upgrader_pre_install', array( $upgrader, 'deactivate_plugin_before_upgrade' ), 10 );
 		remove_filter( 'upgrader_pre_install', array( $upgrader, 'active_before' ), 10 );
 		remove_filter( 'upgrader_clear_destination', array( $upgrader, 'delete_old_plugin' ), 10 );
 		remove_filter( 'upgrader_post_install', array( $upgrader, 'active_after' ), 10 );
 		remove_filter( 'upgrader_pre_download', $filter, 10 );
+
+		// Core's update screen turns the plugin back on from its skin; this skin does not, so do it here, after a failed copy too.
+		$activation = null;
+		if ( $active && ! is_plugin_active( $file ) ) {
+			$activation = activate_plugin( $file, '', $network );
+		}
 		if ( is_file( $copy ) ) {
 			wp_delete_file( $copy );
 		}
@@ -637,6 +647,14 @@ class Keeper implements Service {
 		 * @param string $version The version installed.
 		 */
 		do_action( 'axle_license_tracker_kept_installed', $row, $kept['version'] );
+
+		if ( is_wp_error( $activation ) ) {
+			return sprintf(
+				/* translators: %s: error message from WordPress */
+				__( 'The kept version is installed, but the plugin could not be switched back on: %s', 'axle-license-tracker' ),
+				$activation->get_error_message()
+			);
+		}
 
 		return '';
 	}
