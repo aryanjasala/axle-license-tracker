@@ -97,6 +97,12 @@
       "cleanup": [{ "wp": ["option", "delete", "axle_license_tracker_feed"] }]
     },
     {
+      "name": "Before an upgrade",
+      "setup": [{ "js": "seed.js", "call": "seedDemo" }],
+      "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=upgrade",
+      "steps": [{ "waitFor": ".axle-license-upgrade-table" }]
+    },
+    {
       "name": "Sites with the hub off",
       "url": "/wp-admin/plugins.php?page=axle-license-tracker&tab=sites",
       "steps": [{ "waitFor": ".axle-license-empty" }]
