@@ -37,6 +37,8 @@ class Keeper implements Service {
 	public const FETCH   = 'axle_license_tracker_keep_now';
 	public const INSTALL = 'axle_license_tracker_install_kept';
 	public const GET     = 'axle_license_tracker_download_kept';
+	public const TRIED   = '_axle_license_keep_tried';
+	public const JOB     = 'axle_license_tracker_keep_job';
 	public const FOLDER  = 'axle-license-tracker';
 
 	/**
@@ -87,6 +89,7 @@ class Keeper implements Service {
 	 */
 	public function register(): void {
 		add_action( 'axle_license_tracker_detected', array( $this, 'detected' ) );
+		add_action( self::JOB, array( $this, 'run_job' ) );
 		add_action( 'axle_license_tracker_edit_cards', array( $this, 'card' ) );
 		add_action( 'admin_post_' . self::TOGGLE, array( $this, 'handle_toggle' ) );
 		add_action( 'admin_post_' . self::FETCH, array( $this, 'handle_fetch' ) );
@@ -235,7 +238,11 @@ class Keeper implements Service {
 	}
 
 	/**
-	 * After a detection run, from cron or WP-CLI only: keep what is due.
+	 * After a detection run, from cron or WP-CLI only: queue what is due.
+	 *
+	 * The download does not run here. This runs inside the daily job that also
+	 * sends the renewal reminders, so a slow vendor must not be able to stop
+	 * them. Each package gets its own single event instead.
 	 *
 	 * @param mixed $rows Rows.
 	 */
@@ -245,20 +252,83 @@ class Keeper implements Service {
 		if ( ! $cron && ! $cli ) {
 			return;
 		}
-		$done = 0;
+		$queued = 0;
 		foreach ( (array) $rows as $id => $row ) {
 			if ( ! is_array( $row ) || ! $this->enabled( (string) $id ) ) {
 				continue;
 			}
 			// A few downloads in one run: a site with many opted-in plugins catches up over the next days.
-			if ( $done >= 3 ) {
+			if ( $queued >= 3 ) {
 				break;
 			}
-			if ( '' === $this->why_not( $row ) ) {
-				$this->keep( $row );
-				++$done;
+			$id = (string) $id;
+			if ( '' !== $this->why_not( $row ) || wp_next_scheduled( self::JOB, array( $id ) ) ) {
+				continue;
 			}
+			if ( self::wait_seconds( $this->tried( $id ), time() ) > 0 ) {
+				continue;
+			}
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::JOB, array( $id ) );
+			++$queued;
 		}
+	}
+
+	/**
+	 * The single event: keeps one package.
+	 *
+	 * @param mixed $id Component id.
+	 */
+	public function run_job( $id ): void {
+		$id  = (string) $id;
+		$row = '' !== $id ? $this->tracker->row( $id ) : null;
+		if ( ! $row || ! $this->enabled( $id ) || '' !== $this->why_not( (array) $row ) ) {
+			return;
+		}
+		$this->keep( (array) $row );
+	}
+
+	/**
+	 * What the last failed try left behind.
+	 *
+	 * @param string $id Component id.
+	 * @return array{at: int, reason: string, fails: int}|null
+	 */
+	public function tried( string $id ): ?array {
+		$raw = $this->licenses->meta( $id, self::TRIED, null );
+		if ( ! is_array( $raw ) || empty( $raw['reason'] ) ) {
+			return null;
+		}
+
+		return array(
+			'at'     => (int) ( $raw['at'] ?? 0 ),
+			'reason' => (string) $raw['reason'],
+			'fails'  => max( 1, (int) ( $raw['fails'] ?? 1 ) ),
+		);
+	}
+
+	/**
+	 * Seconds to wait before a failed package is fetched again.
+	 *
+	 * @param array{at: int, reason: string, fails: int}|null $tried What the last try left behind.
+	 * @param int                                             $now   Current time.
+	 * @return int 0 when it may be tried now.
+	 */
+	public static function wait_seconds( ?array $tried, int $now ): int {
+		if ( ! $tried ) {
+			return 0;
+		}
+		/**
+		 * Filters the days to wait after the first, second and later failed tries of a package.
+		 *
+		 * @param int[] $days Default 1, 3 and 7. Zero entries are dropped.
+		 */
+		$days = array_values( array_filter( array_map( 'absint', (array) apply_filters( 'axle_license_tracker_keep_backoff_days', array( 1, 3, 7 ) ) ) ) );
+		if ( ! $days ) {
+			$days = array( 1, 3, 7 );
+		}
+		$wait = $days[ min( $tried['fails'], count( $days ) ) - 1 ];
+
+		return max( 0, $tried['at'] + $wait * DAY_IN_SECONDS - $now );
 	}
 
 	/**
@@ -390,6 +460,7 @@ class Keeper implements Service {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		$tmp = download_url( $entry['package'], 300 );
 		if ( is_wp_error( $tmp ) ) {
+			$this->record_try( $id, 'download' );
 			return 'download';
 		}
 
@@ -403,6 +474,8 @@ class Keeper implements Service {
 			$reason = $this->store( $tmp, $id, $newer['to'], $size );
 		}
 		wp_delete_file( $tmp );
+
+		$this->record_try( $id, $reason );
 
 		if ( '' === $reason ) {
 			if ( $old ) {
@@ -421,6 +494,29 @@ class Keeper implements Service {
 		}
 
 		return $reason;
+	}
+
+	/**
+	 * Remembers how a try ended, so a failure is not repeated every day.
+	 *
+	 * @param string $id     Component id.
+	 * @param string $reason '' for success, else a reason code.
+	 */
+	private function record_try( string $id, string $reason ): void {
+		if ( '' === $reason ) {
+			$this->licenses->set_meta( $id, self::TRIED, null );
+			return;
+		}
+		$before = $this->tried( $id );
+		$this->licenses->set_meta(
+			$id,
+			self::TRIED,
+			array(
+				'at'     => time(),
+				'reason' => $reason,
+				'fails'  => $before ? $before['fails'] + 1 : 1,
+			)
+		);
 	}
 
 	/**
@@ -600,23 +696,33 @@ class Keeper implements Service {
 		};
 		add_filter( 'upgrader_pre_download', $filter, 10, 2 );
 
+		$file    = (string) $row['file'];
+		$active  = is_plugin_active( $file );
+		$network = is_plugin_active_for_network( $file );
+
 		$upgrader = new \Plugin_Upgrader( new \Automatic_Upgrader_Skin() );
 		$upgrader->init();
 		$upgrader->upgrade_strings();
-		$result = $upgrader->run(
-			array(
-				'package'           => $marker,
-				'destination'       => WP_PLUGIN_DIR,
-				'clear_destination' => true,
-				'clear_working'     => true,
-				'hook_extra'        => array(
-					'plugin' => (string) $row['file'],
-					'type'   => 'plugin',
-					'action' => 'update',
-				),
-			)
-		);
+
+		// The same hooks Plugin_Upgrader::upgrade() sets, so the plugin is switched off while its files change and back on after.
+		add_filter( 'upgrader_pre_install', array( $upgrader, 'deactivate_plugin_before_upgrade' ), 10, 2 );
+		add_filter( 'upgrader_pre_install', array( $upgrader, 'active_before' ), 10, 2 );
+		add_filter( 'upgrader_clear_destination', array( $upgrader, 'delete_old_plugin' ), 10, 4 );
+		add_filter( 'upgrader_post_install', array( $upgrader, 'active_after' ), 10, 2 );
+
+		$result = $upgrader->run( self::upgrade_args( $file, $marker ) );
+
+		remove_filter( 'upgrader_pre_install', array( $upgrader, 'deactivate_plugin_before_upgrade' ), 10 );
+		remove_filter( 'upgrader_pre_install', array( $upgrader, 'active_before' ), 10 );
+		remove_filter( 'upgrader_clear_destination', array( $upgrader, 'delete_old_plugin' ), 10 );
+		remove_filter( 'upgrader_post_install', array( $upgrader, 'active_after' ), 10 );
 		remove_filter( 'upgrader_pre_download', $filter, 10 );
+
+		// Core's update screen turns the plugin back on from its skin; this skin does not, so do it here, after a failed copy too.
+		$activation = null;
+		if ( $active && ! is_plugin_active( $file ) ) {
+			$activation = activate_plugin( $file, '', $network );
+		}
 		if ( is_file( $copy ) ) {
 			wp_delete_file( $copy );
 		}
@@ -638,7 +744,47 @@ class Keeper implements Service {
 		 */
 		do_action( 'axle_license_tracker_kept_installed', $row, $kept['version'] );
 
+		if ( is_wp_error( $activation ) ) {
+			return sprintf(
+				/* translators: %s: error message from WordPress */
+				__( 'The kept version is installed, but the plugin could not be switched back on: %s', 'axle-license-tracker' ),
+				$activation->get_error_message()
+			);
+		}
+
 		return '';
+	}
+
+	/**
+	 * Arguments for the upgrader run that installs a kept package.
+	 *
+	 * Like core's own plugin update, the old folder is moved to the temporary backup first, so a failed copy puts it back.
+	 *
+	 * @param string $file    Plugin file, such as folder/file.php.
+	 * @param string $package Package address the pre-download filter answers.
+	 * @return array
+	 */
+	public static function upgrade_args( string $file, string $package ): array {
+		$extra = array(
+			'plugin' => $file,
+			'type'   => 'plugin',
+			'action' => 'update',
+		);
+		if ( false !== strpos( $file, '/' ) ) {
+			$extra['temp_backup'] = array(
+				'slug' => dirname( $file ),
+				'src'  => WP_PLUGIN_DIR,
+				'dir'  => 'plugins',
+			);
+		}
+
+		return array(
+			'package'           => $package,
+			'destination'       => WP_PLUGIN_DIR,
+			'clear_destination' => true,
+			'clear_working'     => true,
+			'hook_extra'        => $extra,
+		);
 	}
 
 	/**
@@ -664,7 +810,7 @@ class Keeper implements Service {
 			'too-big'    => __( 'Not kept: the package is bigger than the size limit.', 'axle-license-tracker' ),
 			'no-main'    => __( 'Not kept: the zip file does not hold the plugin\'s main file.', 'axle-license-tracker' ),
 			'version'    => __( 'Not kept: the version inside the zip file is not the version the vendor offered.', 'axle-license-tracker' ),
-			'download'   => __( 'Not kept: the download failed. It is tried again tomorrow.', 'axle-license-tracker' ),
+			'download'   => __( 'Not kept: the download failed. It is tried again later, after a wait that grows from one day to a week.', 'axle-license-tracker' ),
 			'budget'     => __( 'Not kept: the disk space set aside for kept packages is used up.', 'axle-license-tracker' ),
 			'disk'       => __( 'Not kept: this site cannot write to the uploads folder.', 'axle-license-tracker' ),
 		);
@@ -822,7 +968,10 @@ class Keeper implements Service {
 		nocache_headers();
 		header( 'Content-Type: application/zip' );
 		header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( (string) $row['slug'] . '-' . $kept['version'] . '.zip' ) . '"' );
-		header( 'Content-Length: ' . (int) filesize( $path ) );
+		Download::prepare_stream();
+		if ( ! Download::compressing() ) {
+			header( 'Content-Length: ' . (int) filesize( $path ) );
+		}
 		Download::send_file( $path );
 		exit;
 	}

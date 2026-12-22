@@ -446,7 +446,7 @@ class Copies implements Service {
 		echo '<section class="axle-card axle-license-copy" aria-labelledby="axle-license-copy"><h2 class="axle-card__title" id="axle-license-copy">' . esc_html__( 'A copy of the site', 'axle-license-tracker' ) . '</h2>';
 		echo '<p>' . esc_html(
 			'' !== $copy['origin']
-				/* translators: 1: plugin or theme name, 2: site address. */
+				/* translators: 1: plugin or theme name, 2: site address the key was first seen on, 3: address of this site. */
 				? sprintf( __( 'The key of %1$s was first seen on %2$s. This site runs on %3$s.', 'axle-license-tracker' ), $row['name'], $copy['origin'], self::host() )
 				/* translators: %s: plugin or theme name. */
 				: sprintf( __( 'This site says it is a staging or development copy, and %s has a license key.', 'axle-license-tracker' ), $row['name'] )
