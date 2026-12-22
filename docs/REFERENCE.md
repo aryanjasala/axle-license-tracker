@@ -162,7 +162,7 @@ Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <componen
 3. It is stored in `uploads/axle-license-tracker/<random>/<random>.zip` with deny files for Apache and IIS and an index file. The random names are what protects it on a server that ignores those files. It is only served through admin-post, for people with `update_plugins`, with a nonce.
 4. A new version replaces the old one. All kept packages together stay under a disk budget.
 
-**Install the kept version** runs core's plugin upgrader on a copy of the zip, after checking its checksum and header again. Rehearse the update first if you can. Only plugins are kept, not themes. Nothing is kept without the opt-in, and turning it off deletes the file. At most 3 packages are fetched per daily run.
+**Install the kept version** runs core's plugin upgrader on a copy of the zip, after checking its checksum and header again. Rehearse the update first if you can. Only plugins are kept, not themes. Nothing is kept without the opt-in, and turning it off deletes the file. The daily run does not download anything itself: it queues one single event (`axle_license_tracker_keep_job`) for each package that is due, at most 3 per run, so a slow vendor cannot hold up the reminder emails. A failed try is remembered with the plugin's record (`_axle_license_keep_tried`), and the next try waits 1 day, then 3, then 7.
 
 ## Hooks
 
@@ -230,6 +230,7 @@ Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <componen
 | `axle_license_tracker_keep_window_days` | `( int $days )` | Days before a renewal or expiry when the package is kept. Default 30, 1 to 120 |
 | `axle_license_tracker_keep_max_bytes` | `( int $bytes )` | Largest package kept. Default 50 MB, at least 1 MB |
 | `axle_license_tracker_keep_budget_bytes` | `( int $bytes )` | Disk space all kept packages may use. Default 250 MB, at least 1 MB |
+| `axle_license_tracker_keep_backoff_days` | `( int[] $days )` | Days to wait after the first, second and later failed tries. Default 1, 3, 7 |
 | `axle_license_tracker_keep_unpacked_bytes` | `( int $bytes )` | Most a kept package may unpack to. Default ten times the size limit |
 
 Every filtered value is checked again afterwards: numbers are clamped, unknown states and types fall back to the detected one, and an empty capability falls back to the default.
@@ -366,7 +367,7 @@ Uninstalling deletes the options (hub sites, their data and the feed token inclu
 | Record meta `_axle_license_home` | The key fingerprint and the address it was first seen on |
 | Record meta `_axle_license_key_history` | Key changes: when, who, fingerprints before and after |
 | Record meta `_axle_license_activity`, `_axle_license_usage_map` | When the plugin was switched on or off, and the shortcodes and blocks it owns |
-| Record meta `_axle_license_keep`, `_axle_license_kept` | Whether keeping is on, and what is kept: version, file, size, checksum |
+| Record meta `_axle_license_keep`, `_axle_license_kept`, `_axle_license_keep_tried` | Whether keeping is on, what is kept (version, file, size, checksum), and the last failed try |
 | `uploads/axle-license-tracker/` | Kept plugin packages, in random folders. Deleted on uninstall |
 
 ## Privacy
