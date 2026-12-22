@@ -58,6 +58,7 @@ class Usage implements Service {
 		add_action( 'activated_plugin', array( $this, 'activated' ) );
 		add_action( 'deactivated_plugin', array( $this, 'deactivated' ) );
 		add_action( 'axle_license_tracker_detected', array( $this, 'detected' ) );
+		add_action( 'axle_license_tracker_detected', array( $this, 'count_in_background' ), 20 );
 		add_filter( 'axle_license_tracker_renewal_lines', array( $this, 'renewal_lines' ), 10, 2 );
 		add_action( 'axle_license_tracker_edit_cards', array( $this, 'card' ) );
 		add_action( 'admin_post_' . self::LAPSE, array( $this, 'handle_lapse' ) );
@@ -92,6 +93,37 @@ class Usage implements Service {
 			if ( is_array( $row ) && $row['tracked'] ) {
 				$this->note( (string) $id, (bool) $row['active'], true );
 			}
+		}
+	}
+
+	/**
+	 * After a detection run from cron or WP-CLI: count the content of every active plugin, so no screen has to.
+	 *
+	 * @param mixed $rows Rows.
+	 */
+	public function count_in_background( $rows ): void {
+		$cron = function_exists( 'wp_doing_cron' ) && wp_doing_cron();
+		if ( ! $cron && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			return;
+		}
+		foreach ( (array) $rows as $row ) {
+			if ( is_array( $row ) && $row['tracked'] && 'plugin' === $row['kind'] && $row['active'] ) {
+				$this->warm( $row );
+			}
+		}
+	}
+
+	/**
+	 * Counts the content of a product in the background, so the edit screen and the reminder find a warm number.
+	 *
+	 * @param array $row Row.
+	 */
+	protected function warm( array $row ): void {
+		$map     = $this->map( $row );
+		$needles = self::needles( $map );
+		if ( $map['known'] && $needles ) {
+			// Kept longer than a day, so every screen until the next run finds it.
+			self::count_posts( $needles, (string) $row['id'] . '@' . $row['version'], true, 36 * HOUR_IN_SECONDS );
 		}
 	}
 
@@ -266,26 +298,50 @@ class Usage implements Service {
 	}
 
 	/**
+	 * What each search term is matched as, so a tag does not match a longer one.
+	 *
+	 * A shortcode `[form` is looked for as `[form `, `[form]` and `[form/`, not `[formidable`.
+	 * A block `<!-- wp:acme/hero` is followed by a space in every form of the comment.
+	 *
+	 * @param string[] $needles Terms from needles().
+	 * @return string[]
+	 */
+	public static function patterns( array $needles ): array {
+		$patterns = array();
+		foreach ( $needles as $needle ) {
+			if ( '' !== $needle && '[' === $needle[0] ) {
+				array_push( $patterns, $needle . ' ', $needle . ']', $needle . '/' );
+			} else {
+				$patterns[] = $needle . ' ';
+			}
+		}
+
+		return $patterns;
+	}
+
+	/**
 	 * How many posts hold one of a product's shortcodes or blocks.
 	 *
 	 * @param string[] $needles Search terms.
 	 * @param string   $cache   Cache key: component and version.
+	 * @param bool     $refresh Count again even when a number is cached.
+	 * @param int      $min_seconds The least time the number is kept.
 	 * @return int
 	 */
-	public static function count_posts( array $needles, string $cache ): int {
+	public static function count_posts( array $needles, string $cache, bool $refresh = false, int $min_seconds = 0 ): int {
 		if ( ! $needles ) {
 			return 0;
 		}
 		$key    = 'axle_license_tracker_usage_' . md5( $cache . '|' . implode( '|', $needles ) );
-		$cached = get_transient( $key );
+		$cached = $refresh ? false : get_transient( $key );
 		if ( is_numeric( $cached ) ) {
 			return (int) $cached;
 		}
 
 		global $wpdb;
 		$like = array();
-		foreach ( $needles as $needle ) {
-			$like[] = $wpdb->prepare( 'post_content LIKE %s', '%' . $wpdb->esc_like( $needle ) . '%' );
+		foreach ( self::patterns( $needles ) as $pattern ) {
+			$like[] = $wpdb->prepare( 'post_content LIKE %s', '%' . $wpdb->esc_like( $pattern ) . '%' );
 		}
 
 		/**
@@ -307,7 +363,7 @@ class Usage implements Service {
 		 *
 		 * @param int $seconds Default 12 hours.
 		 */
-		set_transient( $key, $count, max( 60, (int) apply_filters( 'axle_license_tracker_usage_cache', 12 * HOUR_IN_SECONDS ) ) );
+		set_transient( $key, $count, max( 60, $min_seconds, (int) apply_filters( 'axle_license_tracker_usage_cache', 12 * HOUR_IN_SECONDS ) ) );
 
 		return $count;
 	}
