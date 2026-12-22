@@ -603,19 +603,19 @@ class Keeper implements Service {
 		$upgrader = new \Plugin_Upgrader( new \Automatic_Upgrader_Skin() );
 		$upgrader->init();
 		$upgrader->upgrade_strings();
-		$result = $upgrader->run(
-			array(
-				'package'           => $marker,
-				'destination'       => WP_PLUGIN_DIR,
-				'clear_destination' => true,
-				'clear_working'     => true,
-				'hook_extra'        => array(
-					'plugin' => (string) $row['file'],
-					'type'   => 'plugin',
-					'action' => 'update',
-				),
-			)
-		);
+
+		// The same hooks Plugin_Upgrader::upgrade() sets, so the plugin is switched off while its files change and back on after.
+		add_filter( 'upgrader_pre_install', array( $upgrader, 'deactivate_plugin_before_upgrade' ), 10, 2 );
+		add_filter( 'upgrader_pre_install', array( $upgrader, 'active_before' ), 10, 2 );
+		add_filter( 'upgrader_clear_destination', array( $upgrader, 'delete_old_plugin' ), 10, 4 );
+		add_filter( 'upgrader_post_install', array( $upgrader, 'active_after' ), 10, 2 );
+
+		$result = $upgrader->run( self::upgrade_args( (string) $row['file'], $marker ) );
+
+		remove_filter( 'upgrader_pre_install', array( $upgrader, 'deactivate_plugin_before_upgrade' ), 10 );
+		remove_filter( 'upgrader_pre_install', array( $upgrader, 'active_before' ), 10 );
+		remove_filter( 'upgrader_clear_destination', array( $upgrader, 'delete_old_plugin' ), 10 );
+		remove_filter( 'upgrader_post_install', array( $upgrader, 'active_after' ), 10 );
 		remove_filter( 'upgrader_pre_download', $filter, 10 );
 		if ( is_file( $copy ) ) {
 			wp_delete_file( $copy );
@@ -639,6 +639,38 @@ class Keeper implements Service {
 		do_action( 'axle_license_tracker_kept_installed', $row, $kept['version'] );
 
 		return '';
+	}
+
+	/**
+	 * Arguments for the upgrader run that installs a kept package.
+	 *
+	 * Like core's own plugin update, the old folder is moved to the temporary backup first, so a failed copy puts it back.
+	 *
+	 * @param string $file    Plugin file, such as folder/file.php.
+	 * @param string $package Package address the pre-download filter answers.
+	 * @return array
+	 */
+	public static function upgrade_args( string $file, string $package ): array {
+		$extra = array(
+			'plugin' => $file,
+			'type'   => 'plugin',
+			'action' => 'update',
+		);
+		if ( false !== strpos( $file, '/' ) ) {
+			$extra['temp_backup'] = array(
+				'slug' => dirname( $file ),
+				'src'  => WP_PLUGIN_DIR,
+				'dir'  => 'plugins',
+			);
+		}
+
+		return array(
+			'package'           => $package,
+			'destination'       => WP_PLUGIN_DIR,
+			'clear_destination' => true,
+			'clear_working'     => true,
+			'hook_extra'        => $extra,
+		);
 	}
 
 	/**
