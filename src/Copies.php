@@ -64,11 +64,22 @@ class Copies implements Service {
 	/**
 	 * The address of this site: host and path, lower case, without "www." or a trailing slash.
 	 *
-	 * @param string|null $url Address; the home URL when null.
+	 * The default is the stored home address, not home_url(): a multilingual or
+	 * domain-mapping plugin changes home_url() with the language of the request,
+	 * and every license would look like a copy.
+	 *
+	 * @param string|null $url Address; the site's own address when null.
 	 * @return string
 	 */
 	public static function host( ?string $url = null ): string {
-		$url   = null === $url ? (string) home_url() : $url;
+		if ( null === $url ) {
+			/**
+			 * Filters the address that stands for this site when a copy is looked for.
+			 *
+			 * @param string $address The home address from Settings > General (or WP_HOME), as a full URL.
+			 */
+			$url = (string) apply_filters( 'axle_license_tracker_site_address', (string) get_option( 'home', '' ) );
+		}
 		$parts = wp_parse_url( $url );
 		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
 			return '';
@@ -435,7 +446,7 @@ class Copies implements Service {
 		echo '<section class="axle-card axle-license-copy" aria-labelledby="axle-license-copy"><h2 class="axle-card__title" id="axle-license-copy">' . esc_html__( 'A copy of the site', 'axle-license-tracker' ) . '</h2>';
 		echo '<p>' . esc_html(
 			'' !== $copy['origin']
-				/* translators: 1: plugin or theme name, 2: site address. */
+				/* translators: 1: plugin or theme name, 2: site address the key was first seen on, 3: address of this site. */
 				? sprintf( __( 'The key of %1$s was first seen on %2$s. This site runs on %3$s.', 'axle-license-tracker' ), $row['name'], $copy['origin'], self::host() )
 				/* translators: %s: plugin or theme name. */
 				: sprintf( __( 'This site says it is a staging or development copy, and %s has a license key.', 'axle-license-tracker' ), $row['name'] )
