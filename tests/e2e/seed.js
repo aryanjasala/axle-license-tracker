@@ -8,6 +8,7 @@ const OPTIONS = [
 	'axle_license_tracker_settings',
 	'axle_license_tracker_detection',
 	'alc_fixture_mail',
+	'alc_fixture_fail_install',
 	'alc_fixture_allow_private',
 	'axle_license_tracker_hub_sites',
 	'axle_license_tracker_feed',

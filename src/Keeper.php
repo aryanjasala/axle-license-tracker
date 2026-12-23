@@ -753,11 +753,7 @@ class Keeper implements Service {
 		remove_filter( 'upgrader_post_install', array( $upgrader, 'active_after' ), 10 );
 		remove_filter( 'upgrader_pre_download', $filter, 10 );
 
-		// Core's update screen turns the plugin back on from its skin; this skin does not, so do it here, after a failed copy too.
-		$activation = null;
-		if ( $active && ! is_plugin_active( $file ) ) {
-			$activation = activate_plugin( $file, '', $network );
-		}
+		$activation = $active ? self::reactivate( $file, $network, is_wp_error( $result ) || ! $result ) : null;
 		if ( is_file( $copy ) ) {
 			wp_delete_file( $copy );
 		}
@@ -788,6 +784,42 @@ class Keeper implements Service {
 		}
 
 		return '';
+	}
+
+	/**
+	 * Turns a plugin that was active back on. Core's update screen does this from its skin; this skin does not.
+	 *
+	 * After a failed copy the old folder is only put back when the request shuts down, so activating now
+	 * would find no file. It waits until just after core's restore.
+	 *
+	 * @param string $file    Plugin file.
+	 * @param bool   $network Whether it was active for the network.
+	 * @param bool   $failed  Whether the install failed.
+	 * @return \WP_Error|null The activation error, when it ran now.
+	 */
+	public static function reactivate( string $file, bool $network, bool $failed ): ?\WP_Error {
+		$activate = static function () use ( $file, $network ): ?\WP_Error {
+			wp_clean_plugins_cache( false );
+			$error = is_plugin_active( $file ) ? null : activate_plugin( $file, '', $network );
+
+			return is_wp_error( $error ) ? $error : null;
+		};
+
+		if ( ! $failed ) {
+			return $activate();
+		}
+
+		// Core's restore runs on this action at priority 10.
+		add_action(
+			'shutdown',
+			static function () use ( $activate ): void {
+				$activate();
+			},
+			20,
+			0
+		);
+
+		return null;
 	}
 
 	/**
