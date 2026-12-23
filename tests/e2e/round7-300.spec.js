@@ -12,7 +12,7 @@ const date = ( days ) => new Date( Date.now() + days * 86400000 ).toISOString().
 /** Sends the owner email from WP-CLI and returns the token of its link. */
 const sendAndCapture = () => {
 	wp(
-		`--exec=add_filter( 'axle_license_tracker_ask_email', function ( $e ) { file_put_contents( '${ MAIL }', $e['body'] ); return $e; } );`,
+		`--exec=WP_CLI::add_wp_hook( 'axle_license_tracker_ask_email', function ( $e ) { file_put_contents( '${ MAIL }', $e['body'] ); return $e; } );`,
 		'axle-license-tracker',
 		'ask',
 		EDD,
