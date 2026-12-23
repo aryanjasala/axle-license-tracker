@@ -167,7 +167,8 @@ class Licenses implements Service {
 			delete_post_meta( $id, $key );
 			return;
 		}
-		update_post_meta( $id, $key, $value );
+		// update_post_meta() removes slashes, and nothing that comes here has them.
+		update_post_meta( $id, $key, wp_slash( $value ) );
 	}
 
 	/**

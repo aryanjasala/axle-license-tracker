@@ -78,7 +78,7 @@ test.describe( 'Ask the owner', () => {
 			await expect( page.locator( 'body' ) ).toContainText( 'This link does not work any more' );
 		} );
 
-		test( 'a wrong link shows the same page and five wrong guesses lock the real one', async ( { page } ) => {
+		test( 'a wrong link shows the same page and wrong guesses leave the real one working', async ( { page } ) => {
 			wp( 'axle-license-tracker', 'ask', EDD, '--clear' );
 			wp( 'axle-license-tracker', 'ignore', EDD, '--undo' );
 			const token = sendAndCapture();
@@ -88,11 +88,11 @@ test.describe( 'Ask the owner', () => {
 				await page.goto( link( `${ id }.${ 'x'.repeat( 31 ) }${ i }` ) );
 				await expect( page.locator( 'body' ) ).toContainText( 'This link does not work any more' );
 			}
-			await page.goto( link( token ) );
-			await expect( page.locator( 'body' ) ).toContainText( 'This link does not work any more' );
-
 			await page.goto( link( 'nonsense' ) );
 			await expect( page.locator( 'body' ) ).toContainText( 'This link does not work any more' );
+
+			await page.goto( link( token ) );
+			await expect( page.getByRole( 'button', { name: 'Renew it' } ) ).toBeVisible();
 		} );
 	} );
 

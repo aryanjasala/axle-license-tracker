@@ -173,7 +173,7 @@ Turn it on per license on its edit screen (or `wp axle-license-tracker ask <comp
 The link opens a page with the product name, the renewal date and the cost, and two buttons: **Renew it** and **Let it lapse**. Opening the link changes nothing. The answer needs a button press, which is a POST, so a mail scanner that fetches every link cannot answer for the client.
 
 - The link holds the record id and 32 random characters. Only a hash of them is stored, with an expiry (the renewal date plus 3 days).
-- It works once. After the answer, or after five wrong guesses on that record, or after it expires, the page says the link does not work, the same words for every failure.
+- It works once. After the answer, or after it expires, the page says the link does not work, the same words for every failure.
 - **Renew it** records the answer and nothing else. **Let it lapse** records it and ignores the license with a note, the same as the button on the edit screen, so a person can undo it there.
 - The edit screen shows the answer and when it came, with a button to clear it. Renewal reminders for that renewal date stop once it is answered.
 - The page and the endpoint (`admin-post.php?action=axle_license_tracker_answer`, open to people who are not signed in) never touch a license key, the vendor or any other record.
