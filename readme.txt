@@ -57,6 +57,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 * **Whose key is this?** A change to a license key is recorded with who made it, when, and the fingerprints before and after. On the hub, a key that one site alone uses, while the sites around it share another, is listed.
 * **Still worth renewing?** Each renewal reminder and the edit screen say whether the product is active and since when, how many posts use its shortcodes or blocks, and what it costs. "Let it lapse" ignores the license with a note and can be undone.
 * **Keep the update the license paid for.** Turn it on for a plugin and, in the last days before its license ends, the newest version the vendor offers is saved privately on the site. If the license lapses, that version can still be downloaded or installed.
+* **Ask the owner.** Turn it on for a license with an owner email and, in the last days before the renewal, the owner gets one email with a private link. The page has two buttons, Renew it and Let it lapse. The answer is saved on the license, Let it lapse ignores it with a note you can undo, and reminders stop for that renewal. The link works once, opening it changes nothing, and it never touches the license itself.
 * **Before an upgrade.** Plugins > Licenses > Upgrade: choose the PHP and WordPress version you are moving to. Premium plugins whose license lapsed cannot get a fix, so the list shows which of them declare a newer requirement or use code the new PHP removed, and downloads as CSV for a client. It only reads files. It never runs a plugin and sends nothing.
 
 **Subscribe your calendar:**
@@ -93,6 +94,7 @@ The plugin never stores, shows, sends or logs a license key. It reads a vendor's
 * `wp axle-license-tracker set <component> --renewal=2027-03-01 --cost=59 --currency=USD --cycle=yearly --owner="Client"` adds details.
 * `wp axle-license-tracker ignore <component> [--note=] [--undo]`, `renewed <component> [--undo]` and `remind [--dry-run]`.
 * `wp axle-license-tracker costs [--months=12] [--sites] [--format=csv]` for what the next months cost.
+* `wp axle-license-tracker ask <component> [--on|--off] [--send] [--clear]` asks the owner whether to renew.
 * `wp axle-license-tracker upgrade [--php=8.4] [--wp=7.2] [--format=csv]` lists premium plugins that cannot be updated and whether they can follow an upgrade.
 * `wp axle-license-tracker copies [--accept]`, `keys <component>`, `usage <component> [--lapse|--undo]` and `keep <component> [--on|--off] [--now] [--install]`.
 * `wp axle-license-tracker hub add|list|remove|sync|licenses|enable|disable` for the hub, and `feed status|enable|disable|regenerate` for the calendar feed.
@@ -178,6 +180,10 @@ From when the plugin was switched on or off, and from the shortcodes and blocks 
 = Is the kept package safe? =
 
 It is a copy of what the vendor's updater would have installed. Before it is kept, the zip must open, hold no unsafe paths, be under the size limit and carry the version the vendor offered. It sits in a folder with a random name under uploads, with deny files for Apache and IIS, and is only handed out through the admin to people who can update plugins. Turning the option off deletes it. Only plugins are kept, not themes, and the PHP zip extension must be available.
+
+= Is the owner link safe to send? =
+
+The link holds a record number and 32 random characters, and only a hash of those is stored. It works once and expires a few days after the renewal date. Opening it changes nothing: the answer needs a button press, so a mail scanner that opens every link cannot answer. After five wrong guesses the link is locked. The page shows the product name, the renewal date and the cost, and the answer only records a choice or ignores the license, which you can undo. It never touches the license, a key or the vendor.
 
 = How reliable is the upgrade check? =
 

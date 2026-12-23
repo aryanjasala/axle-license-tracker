@@ -7,6 +7,7 @@
 
 namespace AryanX\Axle\LicenseTracker\Cli;
 
+use AryanX\Axle\LicenseTracker\Ask;
 use AryanX\Axle\LicenseTracker\Details;
 use AryanX\Axle\LicenseTracker\Export;
 use AryanX\Axle\LicenseTracker\Forecast;
@@ -104,6 +105,13 @@ final class Command {
 	private ?Keeper $keeper;
 
 	/**
+	 * Asking the owner.
+	 *
+	 * @var Ask|null
+	 */
+	private ?Ask $ask;
+
+	/**
 	 * The upgrade check.
 	 *
 	 * @var Readiness|null
@@ -123,9 +131,10 @@ final class Command {
 	 * @param KeyHistory|null  $keys      Key changes.
 	 * @param Usage|null       $usage     Usage at renewal time.
 	 * @param Keeper|null      $keeper    Kept packages.
+	 * @param Ask|null         $ask       Asking the owner.
 	 * @param Readiness|null   $readiness The upgrade check.
 	 */
-	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub, ?MarkRenewed $mark = null, ?Copies $copies = null, ?KeyHistory $keys = null, ?Usage $usage = null, ?Keeper $keeper = null, ?Readiness $readiness = null ) {
+	public function __construct( Tracker $tracker, Details $details, Reminders $reminders, Export $export, Hub $hub, ?MarkRenewed $mark = null, ?Copies $copies = null, ?KeyHistory $keys = null, ?Usage $usage = null, ?Keeper $keeper = null, ?Ask $ask = null, ?Readiness $readiness = null ) {
 		$this->tracker   = $tracker;
 		$this->details   = $details;
 		$this->reminders = $reminders;
@@ -136,6 +145,7 @@ final class Command {
 		$this->keys      = $keys;
 		$this->usage     = $usage;
 		$this->keeper    = $keeper;
+		$this->ask       = $ask;
 		$this->readiness = $readiness;
 	}
 
@@ -706,6 +716,72 @@ final class Command {
 		$facts = $this->usage->summary( $row );
 		\WP_CLI::log( Usage::sentence( $facts, $row['name'] ) );
 		\WP_CLI::log( sprintf( 'verdict: %1$s, posts: %2$s, shortcodes: %3$d, blocks: %4$d', $facts['verdict'], null === $facts['posts'] ? 'unknown' : (string) $facts['posts'], $facts['shortcodes'], $facts['blocks'] ) );
+	}
+
+	/**
+	 * Asks the owner of a license whether to renew it.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <component>
+	 * : Component id.
+	 *
+	 * [--on]
+	 * : Ask the owner in the last days before the renewal.
+	 *
+	 * [--off]
+	 * : Stop asking.
+	 *
+	 * [--send]
+	 * : Email the owner now.
+	 *
+	 * [--clear]
+	 * : Clear the owner's answer.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-license-tracker ask plugin:wp-rocket/wp-rocket.php --on
+	 *     wp axle-license-tracker ask plugin:wp-rocket/wp-rocket.php --send
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function ask( $args, $assoc_args ): void {
+		$row = $this->row( (string) $args[0] );
+		if ( ! $this->ask ) {
+			\WP_CLI::error( 'Not available.' );
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'off', false ) ) {
+			$this->ask->set_enabled( $row['id'], false );
+			\WP_CLI::success( sprintf( 'The owner of %s is not asked.', $row['name'] ) );
+			return;
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'on', false ) ) {
+			$this->ask->set_enabled( $row['id'], true );
+			$row = $this->row( $row['id'] );
+			\WP_CLI::log( sprintf( 'The owner of %s will be asked in the last days before the renewal.', $row['name'] ) );
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'clear', false ) ) {
+			$this->ask->clear( $row['id'] );
+			\WP_CLI::success( 'The answer is cleared.' );
+			return;
+		}
+		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'send', false ) ) {
+			if ( ! $this->ask->enabled( $row['id'] ) ) {
+				\WP_CLI::error( Ask::reason_text( 'off' ) );
+			}
+			if ( ! $this->ask->send( $row ) ) {
+				\WP_CLI::error( 'The email could not be sent. Check that the license has an owner email.' );
+			}
+			\WP_CLI::success( 'The owner was emailed.' );
+			return;
+		}
+		$answer = $this->ask->answer( $row['id'] );
+		\WP_CLI::log( $answer ? sprintf( 'The owner answered: %1$s, %2$s.', $answer['answer'], gmdate( 'c', $answer['at'] ) ) : 'No answer yet.' );
+		$reason = $this->ask->why_not( $row );
+		if ( '' !== $reason ) {
+			\WP_CLI::log( Ask::reason_text( $reason ) );
+		}
 	}
 
 	/**

@@ -164,6 +164,20 @@ A premium plugin is **stuck** when its license is expired or not valid, or when 
 
 The verdict is **Can be updated** (a valid license), **Stuck, nothing found**, or **Stuck and not ready** (stuck, with a declared requirement the target does not meet or removed code). That last list is the one to act on first. The code check finds signs, not proof: it cannot see problems that only show at run time. The CSV holds the plugin, version, license state, what it declares, the verdict, the problems and the kept version if there is one. The tab needs the same capability as the rest of the screen.
 
+## Ask the owner
+
+An agency emails a client "renew this for 59 dollars?", the answer takes three weeks, and the renewal passes. This sends the question itself and keeps the answer.
+
+Turn it on per license on its edit screen (or `wp axle-license-tracker ask <component> --on`). It needs the owner email of the license. In the last 30 days before the renewal, the daily run emails the owner once for that renewal date. The email names the product, the date and the cost, and holds a private link.
+
+The link opens a page with the product name, the renewal date and the cost, and two buttons: **Renew it** and **Let it lapse**. Opening the link changes nothing. The answer needs a button press, which is a POST, so a mail scanner that fetches every link cannot answer for the client.
+
+- The link holds the record id and 32 random characters. Only a hash of them is stored, with an expiry (the renewal date plus 3 days).
+- It works once. After the answer, or after five wrong guesses on that record, or after it expires, the page says the link does not work, the same words for every failure.
+- **Renew it** records the answer and nothing else. **Let it lapse** records it and ignores the license with a note, the same as the button on the edit screen, so a person can undo it there.
+- The edit screen shows the answer and when it came, with a button to clear it. Renewal reminders for that renewal date stop once it is answered.
+- The page and the endpoint (`admin-post.php?action=axle_license_tracker_answer`, open to people who are not signed in) never touch a license key, the vendor or any other record.
+
 ## Keeping the update the license paid for
 
 Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <component> --on`). During the daily run, and only from cron or WP-CLI, a plugin that is opted in, not ignored, has a newer version the stored license can download, and renews or expires within 30 days gets its package saved:
@@ -238,6 +252,10 @@ Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <componen
 | `axle_license_tracker_usage_statuses` | `( string[] $statuses )` | Post statuses searched. Default publish, future, private |
 | `axle_license_tracker_usage_data_driven` | `( string[] $folders )` | Plugin folders whose use content cannot show. Their verdict is never "no post uses it". Default ACF PRO, Elementor Pro, Gravity Forms and other field, form and builder plugins |
 | `axle_license_tracker_usage_cache` | `( int $seconds )` | How long a content count is kept. Default 12 hours |
+| `axle_license_tracker_ask_days` | `( int $days )` | Days before the renewal when the owner is asked. Default 30, 1 to 120 |
+| `axle_license_tracker_ask_grace_days` | `( int $days )` | Days after the renewal date the link still works. Default 3, 0 to 30 |
+| `axle_license_tracker_ask_email` | `( array $email, array $row )` | The email to the owner: `subject` and `body`, which holds the private link |
+| `axle_license_tracker_skip_reminder` | `( bool $skip, array $row )` | Whether the renewal reminders of a license stop for now. Default false; true once the owner answered |
 | `axle_license_tracker_upgrade_php` | `( string $version )` | The PHP version the Upgrade tab looks ahead to when none is chosen. Default 8.4 |
 | `axle_license_tracker_upgrade_wp` | `( string $version )` | The WordPress version it looks ahead to. Default the installed one |
 | `axle_license_tracker_upgrade_rules` | `( array $rules )` | What the code check looks for: name (a trailing `*` matches a prefix) => `since` PHP version and `kind`, `removed` or `deprecated` |
@@ -279,6 +297,9 @@ Every filtered value is checked again afterwards: numbers are clamped, unknown s
 | `axle_license_tracker_key_seen` | `( string $id, string $old, string $new )` | A detection run saw another key fingerprint than the one on record |
 | `axle_license_tracker_key_changed` | `( string $id, array $entry )` | A key change was recorded: `at`, `by`, `via` (user, cli, cron, request, detected), `from`, `to` (fingerprints) |
 | `axle_license_tracker_let_lapse` | `( array $row, int $user_id )` | A person let a license lapse on purpose |
+| `axle_license_tracker_ask_sent` | `( array $row, bool $ok )` | The owner was emailed |
+| `axle_license_tracker_answered` | `( array $row, string $answer )` | The owner answered, `renew` or `lapse` |
+| `axle_license_tracker_answer_cleared` | `( array $row )` | A person cleared the owner's answer |
 | `axle_license_tracker_upgrade_checked` | `( array[] $rows, string $php, string $wp )` | The upgrade check ran |
 | `axle_license_tracker_package_kept` | `( array $row, string $version, int $size )` | A package was kept |
 | `axle_license_tracker_package_removed` | `( string $id, array $kept )` | A kept package was deleted |
@@ -361,6 +382,7 @@ add_filter( 'axle_license_tracker_adapters', function ( array $adapters ) {
 | `wp axle-license-tracker feed status\|enable [--hub]\|disable\|regenerate [--yes]` | The calendar feed and its secret link |
 | `wp axle-license-tracker copies [--accept] [--format=]` | Licenses that look like they are on a copy, with each vendor's fix. `--accept` says this address is the real one |
 | `wp axle-license-tracker keys <component> [--format=]` | Who changed the license key, and when, as fingerprints |
+| `wp axle-license-tracker ask <component> [--on\|--off] [--send] [--clear]` | Asks the owner whether to renew, or shows the answer |
 | `wp axle-license-tracker upgrade [--php=<version>] [--wp=<version>] [--format=<format>]` | Premium plugins that are stuck on their version and whether they can follow the upgrade |
 | `wp axle-license-tracker usage <component> [--lapse\|--undo]` | Whether the product is still used, or let the license lapse |
 | `wp axle-license-tracker keep <component> [--on\|--off] [--now] [--install]` | Keeps the newest version the license can download, or installs the kept one |
@@ -387,12 +409,14 @@ Uninstalling deletes the options (hub sites, their data and the feed token inclu
 | Record meta `_axle_license_home` | The key fingerprint and the address it was first seen on |
 | Record meta `_axle_license_key_history` | Key changes: when, who, fingerprints before and after |
 | Record meta `_axle_license_activity`, `_axle_license_usage_map` | When the plugin was switched on or off, and the shortcodes and blocks it owns |
+| Record meta `_axle_license_ask`, `_axle_license_ask_token`, `_axle_license_answer` | Whether asking is on, the hash and expiry of the link, and the owner's answer with its date |
+| Record meta `_axle_license_keep`, `_axle_license_kept` | Whether keeping is on, and what is kept: version, file, size, checksum |
 | Record meta `_axle_license_keep`, `_axle_license_kept`, `_axle_license_keep_tried` | Whether keeping is on, what is kept (version, file, size, checksum), and the last failed try |
 | `uploads/axle-license-tracker/` | Kept plugin packages, in random folders. Deleted on uninstall |
 
 ## Privacy
 
-Owner and account emails in license details are personal data, as are the user who saved them, the user who marked a renewal and the user who changed a license key. **Tools > Export Personal Data** lists the records that hold an email or were saved by its user; **Tools > Erase Personal Data** blanks those emails and forgets who saved, marked or changed a key (the key history stays, without the person). Settings > Privacy gets suggested text. License keys are never stored, only fingerprints. The hub stores no personal data of its own: what it keeps from a remote report has no email addresses and no owner names, and the user name saved for a site is a login on that other site. Settings > Privacy text mentions the hub and the calendar feed.
+Owner and account emails in license details are personal data, as are the user who saved them, the user who marked a renewal and the user who changed a license key. **Tools > Export Personal Data** lists the records that hold an email or were saved by its user; **Tools > Erase Personal Data** blanks those emails and forgets who saved, marked or changed a key (the key history stays, without the person). Settings > Privacy gets suggested text, including a paragraph on the owner email and the answer saved by Ask the owner (the answer, its date and no address). License keys are never stored, only fingerprints. The hub stores no personal data of its own: what it keeps from a remote report has no email addresses and no owner names, and the user name saved for a site is a login on that other site. Settings > Privacy text mentions the hub and the calendar feed.
 
 ## Limits
 
