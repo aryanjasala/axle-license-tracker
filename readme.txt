@@ -163,7 +163,7 @@ Only people who can use Update Rehearsal on the main site, when it is active. Ot
 
 = Why does it say my site is a copy? =
 
-The plugin remembers the address where it first saw each license key. If the same key is read on another address, or the site says it is staging or a development site, the license is flagged, because some vendors count every address that uses a key as another site. Each vendor has its own fix, shown on the edit screen. If your own domain changed, choose "This is the real address".
+The plugin remembers the address where it first saw each license key. If the same key is read on another address, or the site says it is staging or a development site, the license is flagged, because some vendors count every address that uses a key as another site. Each vendor has its own fix, shown on the edit screen. If your own domain changed, choose "This is the real address". The address compared is the one in Settings > General, so a plugin that changes the front-end address by language does not trigger it. If this plugin was first switched on on a staging copy that was cloned earlier, the staging address is what it recorded as the first one, so only the staging check can flag it.
 
 = Is a license key stored when it changes? =
 

@@ -257,6 +257,7 @@ Every filtered value is checked again afterwards: numbers are clamped, unknown s
 | `axle_license_tracker_feed_regenerated` | none | The calendar feed got a new link |
 | `axle_license_tracker_feed_disabled` | none | The calendar feed was turned off |
 | `axle_license_tracker_copy_detected` | `( string $current, string $known )` | In wp-admin, the site runs on another address than the one recorded |
+| `axle_license_tracker_site_address` | `( string $address )` | The address that stands for this site when a copy is looked for. Default the home address from Settings > General |
 | `axle_license_tracker_home_accepted` | `( string $address, int $moved, int $user_id )` | A person said this address is the real one |
 | `axle_license_tracker_key_seen` | `( string $id, string $old, string $new )` | A detection run saw another key fingerprint than the one on record |
 | `axle_license_tracker_key_changed` | `( string $id, array $entry )` | A key change was recorded: `at`, `by`, `via` (user, cli, cron, request, detected), `from`, `to` (fingerprints) |
