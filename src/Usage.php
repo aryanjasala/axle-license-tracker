@@ -248,7 +248,14 @@ class Usage implements Service {
 
 		if ( 'plugin' === $row['kind'] && $row['active'] ) {
 			$now = self::owned( (string) $row['file'] );
-			if ( ! $known || $now !== $result ) {
+			// A plugin that registers shortcodes on the front end only shows none in wp-admin, cron and WP-CLI. Within one version, what was seen before still counts.
+			if ( $known && (string) $kept['version'] === (string) $row['version'] ) {
+				$now = array(
+					'shortcodes' => array_values( array_unique( array_merge( $result['shortcodes'], $now['shortcodes'] ) ) ),
+					'blocks'     => array_values( array_unique( array_merge( $result['blocks'], $now['blocks'] ) ) ),
+				);
+			}
+			if ( ! $known || $now !== $result || (string) $kept['version'] !== (string) $row['version'] ) {
 				$this->licenses->set_meta(
 					$id,
 					self::MAP,
@@ -318,7 +325,7 @@ class Usage implements Service {
 	 * What is known about a product's use.
 	 *
 	 * @param array $row Row.
-	 * @return array{active: bool, since: int, exact: bool, posts: int|null, shortcodes: int, blocks: int, verdict: string}
+	 * @return array{active: bool, since: int, exact: bool, posts: int|null, shortcodes: int, blocks: int, data: bool, verdict: string}
 	 *         verdict is in-use, quiet (active, nothing in content), unseen (active, its use cannot be seen in content) or inactive.
 	 */
 	public function summary( array $row ): array {
@@ -336,8 +343,30 @@ class Usage implements Service {
 				'posts'      => $posts,
 				'shortcodes' => count( $map['shortcodes'] ),
 				'blocks'     => count( $map['blocks'] ),
+				'data'       => 'plugin' === $row['kind'] && self::data_driven( (string) $row['file'] ),
 			)
 		);
+	}
+
+	/**
+	 * Whether a plugin keeps its data in fields, forms or settings, so its content count says little.
+	 *
+	 * @param string $file Plugin file, such as folder/file.php.
+	 * @return bool
+	 */
+	public static function data_driven( string $file ): bool {
+		/**
+		 * Filters the plugin folders whose use cannot be judged from shortcodes and blocks in content.
+		 * Their verdict is never "no post uses it", and the reminder does not suggest letting them lapse.
+		 *
+		 * @param string[] $folders Default fields, form and builder plugins.
+		 */
+		$folders = (array) apply_filters(
+			'axle_license_tracker_usage_data_driven',
+			array( 'advanced-custom-fields-pro', 'elementor-pro', 'gravityforms', 'wpforms', 'ninja-forms', 'formidable-pro', 'jet-engine', 'pods', 'beaver-builder', 'bb-plugin' )
+		);
+
+		return in_array( dirname( $file ), array_map( 'strval', $folders ), true );
 	}
 
 	/**
@@ -351,8 +380,11 @@ class Usage implements Service {
 			$facts['verdict'] = 'inactive';
 		} elseif ( null === $facts['posts'] ) {
 			$facts['verdict'] = 'unseen';
+		} elseif ( $facts['posts'] > 0 ) {
+			$facts['verdict'] = 'in-use';
 		} else {
-			$facts['verdict'] = $facts['posts'] > 0 ? 'in-use' : 'quiet';
+			// A plugin that keeps its data in fields or forms is not unused because no post holds its shortcode.
+			$facts['verdict'] = ! empty( $facts['data'] ) ? 'unseen' : 'quiet';
 		}
 
 		return $facts;
@@ -381,6 +413,10 @@ class Usage implements Service {
 				/* translators: %s: plugin or theme name. */
 				return sprintf( __( '%s is active, but no post uses its shortcodes or blocks.', 'axle-license-tracker' ), $name );
 			default:
+				if ( ! empty( $facts['data'] ) ) {
+					/* translators: %s: plugin or theme name. */
+					return sprintf( __( '%s is active. It keeps its data in fields, forms or settings, so its use cannot be fully seen in the content.', 'axle-license-tracker' ), $name );
+				}
 				/* translators: %s: plugin or theme name. */
 				return sprintf( __( '%s is active. It has no shortcode or block, so its use cannot be seen in the content.', 'axle-license-tracker' ), $name );
 		}
@@ -398,8 +434,9 @@ class Usage implements Service {
 		if ( ! is_array( $row ) ) {
 			return $lines;
 		}
-		$lines[] = __( 'Still worth renewing?', 'axle-license-tracker' ) . ' ' . self::sentence( $this->summary( $row ), (string) $row['name'] );
-		if ( ! $row['ignored'] ) {
+		$facts   = $this->summary( $row );
+		$lines[] = __( 'Still worth renewing?', 'axle-license-tracker' ) . ' ' . self::sentence( $facts, (string) $row['name'] );
+		if ( ! $row['ignored'] && ( empty( $facts['data'] ) || ! $facts['active'] ) ) {
 			$lines[] = __( 'To let it lapse, open the license on this site and choose "Let it lapse". It can be undone.', 'axle-license-tracker' );
 		}
 

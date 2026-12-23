@@ -151,7 +151,7 @@ The edit screen and every renewal reminder say whether the product is still used
 - How many published, scheduled and private posts hold one of its shortcodes or blocks. These are the ones registered by code inside the plugin's own folder, read while it is active and kept with the record, so they are known after it is switched off. It is one counted query, cached for 12 hours per version.
 - The renewal cost.
 
-A plugin with no shortcode or block, such as a caching plugin, says its use cannot be seen in the content. Settings changes are not tracked. **Let it lapse** (or `wp axle-license-tracker usage <component> --lapse`) ignores the license with a note, so no more reminders come and it leaves the totals. The notice has Undo. A license that is ignored already is left alone, and Undo (or `--undo`) only reverses a "Let it lapse", so an ignore you set on purpose keeps its note and stays.
+A plugin with no shortcode or block, such as a caching plugin, says its use cannot be seen in the content. So does a plugin that keeps its data in fields, forms or settings (ACF PRO, Elementor Pro, Gravity Forms and similar; the list has a filter): it is never called unused for lack of a shortcode in a post, and its reminder does not suggest letting it lapse. Shortcodes seen in one version stay in the saved map until the plugin is updated, so a plugin that registers them on the front end only does not flip the verdict between screens. Settings changes are not tracked. **Let it lapse** (or `wp axle-license-tracker usage <component> --lapse`) ignores the license with a note, so no more reminders come and it leaves the totals. The notice has Undo. A license that is ignored already is left alone, and Undo (or `--undo`) only reverses a "Let it lapse", so an ignore you set on purpose keeps its note and stays.
 
 ## Keeping the update the license paid for
 
@@ -225,6 +225,7 @@ Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <componen
 | `axle_license_tracker_renewal_lines` | `( string[] $lines, array $row, int $threshold )` | The lines of a renewal reminder |
 | `axle_license_tracker_usage_terms` | `( int $limit )` | Most search terms used to count a product's content. Default 20, 1 to 100 |
 | `axle_license_tracker_usage_statuses` | `( string[] $statuses )` | Post statuses searched. Default publish, future, private |
+| `axle_license_tracker_usage_data_driven` | `( string[] $folders )` | Plugin folders whose use content cannot show. Their verdict is never "no post uses it". Default ACF PRO, Elementor Pro, Gravity Forms and other field, form and builder plugins |
 | `axle_license_tracker_usage_cache` | `( int $seconds )` | How long a content count is kept. Default 12 hours |
 | `axle_license_tracker_keep_capability` | `( string $capability )` | Who may download or install a kept version. Default `update_plugins` |
 | `axle_license_tracker_keep_window_days` | `( int $days )` | Days before a renewal or expiry when the package is kept. Default 30, 1 to 120 |
