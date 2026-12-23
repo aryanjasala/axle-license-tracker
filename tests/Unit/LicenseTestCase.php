@@ -125,8 +125,14 @@ abstract class LicenseTestCase extends TestCase {
 		);
 		Functions\when( 'update_post_meta' )->alias(
 			function ( $id, $key, $value ) {
-				$this->meta[ $id ][ $key ] = $value;
+				// As core does: it removes slashes from what it is given.
+				$this->meta[ $id ][ $key ] = is_string( $value ) || is_array( $value ) ? self::map_strings( $value, 'stripslashes' ) : $value;
 				return true;
+			}
+		);
+		Functions\when( 'wp_slash' )->alias(
+			static function ( $value ) {
+				return self::map_strings( $value, 'addslashes' );
 			}
 		);
 		Functions\when( 'delete_post_meta' )->alias(
@@ -150,6 +156,24 @@ abstract class LicenseTestCase extends TestCase {
 				return ( $args['paged'] ?? 1 ) > 1 ? array() : array_keys( $this->posts );
 			}
 		);
+	}
+
+	/**
+	 * Runs a function on every string in a value, the way wp_slash() and wp_unslash() walk arrays.
+	 *
+	 * @param mixed    $value    Value.
+	 * @param callable $callback String function.
+	 * @return mixed
+	 */
+	private static function map_strings( $value, callable $callback ) {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $key => $item ) {
+				$value[ $key ] = self::map_strings( $item, $callback );
+			}
+			return $value;
+		}
+
+		return is_string( $value ) ? $callback( $value ) : $value;
 	}
 
 	/**
