@@ -4,7 +4,7 @@ Tags: license, premium plugins, renewals, updates, agency
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -207,6 +207,10 @@ No. The code scan reads at most 3 folders deep and 512 KB per file, runs 5 plugi
 6. Renewed, but the site did not notice: why, and the vendor screen that checks the license again.
 
 == Changelog ==
+
+= 1.3.2 =
+* Fix: reactivate after a failed install of the kept version
+* Fix: keep backslashes typed into license details
 
 = 1.3.1 =
 * Fix: keep the owner's answer link working after wrong guesses
