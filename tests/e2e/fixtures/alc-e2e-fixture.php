@@ -18,6 +18,15 @@ add_filter(
 	}
 );
 
+// Lets a test fail an install after the old folder is gone, as a half finished copy would.
+add_filter(
+	'upgrader_clear_destination',
+	static function ( $removed ) {
+		return get_option( 'alc_fixture_fail_install' ) ? new WP_Error( 'alc_fixture', 'The fixture stopped the copy.' ) : $removed;
+	},
+	20
+);
+
 // Keep every email in an option instead of sending it.
 add_filter(
 	'pre_wp_mail',
