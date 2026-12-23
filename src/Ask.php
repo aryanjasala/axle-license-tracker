@@ -22,7 +22,8 @@ defined( 'ABSPATH' ) || exit;
  *   characters is stored, with an expiry.
  * - Opening it changes nothing. The answer needs a button press, which is a
  *   POST, so a mail scanner that fetches every link cannot answer.
- * - Five wrong guesses lock the record's link until the next email.
+ * - Wrong guesses never lock a link: the characters are too many to guess, and a
+ *   lock would let anybody stop the owner's link.
  * - The page shows the product name, the renewal date and the cost, nothing else.
  * - It records an answer and, for Let it lapse, ignores the row. It never
  *   touches a license, a key or the vendor.
@@ -36,11 +37,6 @@ class Ask implements Service {
 	public const TOGGLE = 'axle_license_tracker_ask_toggle';
 	public const CLEAR  = 'axle_license_tracker_ask_clear';
 	public const SEND   = 'axle_license_tracker_ask_send';
-
-	/**
-	 * Wrong guesses before a link is locked.
-	 */
-	public const MAX_TRIES = 5;
 
 	/**
 	 * Rows.
@@ -172,14 +168,11 @@ class Ask implements Service {
 	 * @param array|null $record The stored record of the link.
 	 * @param string     $random The random part from the link.
 	 * @param int        $now    Current time.
-	 * @return string '' when it works; else none, locked, expired, used or wrong.
+	 * @return string '' when it works; else none, expired, used or wrong.
 	 */
 	public static function check( ?array $record, string $random, int $now ): string {
 		if ( ! $record || empty( $record['hash'] ) ) {
 			return 'none';
-		}
-		if ( (int) ( $record['tries'] ?? 0 ) >= self::MAX_TRIES ) {
-			return 'locked';
 		}
 		if ( ! hash_equals( (string) $record['hash'], hash( 'sha256', $random ) ) ) {
 			return 'wrong';
@@ -330,7 +323,6 @@ class Ask implements Service {
 				'hash'    => $made['hash'],
 				'expires' => time() + ( max( 0, (int) $row['days_left'] ) + $after ) * DAY_IN_SECONDS,
 				'renewal' => (string) $row['renewal'],
-				'tries'   => 0,
 				'used'    => 0,
 				'sent'    => time(),
 			)
@@ -456,10 +448,6 @@ class Ask implements Service {
 		$record  = $post_id ? $this->record( $post_id ) : null;
 		$state   = $parts ? self::check( $record, $parts[1], time() ) : 'none';
 
-		if ( 'wrong' === $state && $record ) {
-			$record['tries'] = (int) ( $record['tries'] ?? 0 ) + 1;
-			update_post_meta( $post_id, self::TOKEN, $record );
-		}
 		$id  = $post_id ? array_search( $post_id, $this->licenses->all(), true ) : false;
 		$row = false !== $id ? $this->tracker->row( (string) $id ) : null;
 		if ( '' !== $state || ! $row || '' !== $this->why_not_answer( $row ) ) {
