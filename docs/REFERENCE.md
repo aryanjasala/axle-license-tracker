@@ -252,15 +252,15 @@ Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <componen
 | `axle_license_tracker_usage_statuses` | `( string[] $statuses )` | Post statuses searched. Default publish, future, private |
 | `axle_license_tracker_usage_data_driven` | `( string[] $folders )` | Plugin folders whose use content cannot show. Their verdict is never "no post uses it". Default ACF PRO, Elementor Pro, Gravity Forms and other field, form and builder plugins |
 | `axle_license_tracker_usage_cache` | `( int $seconds )` | How long a content count is kept. Default 12 hours |
-| `axle_license_tracker_ask_days` | `( int $days )` | Days before the renewal when the owner is asked. Default 30, 1 to 120 |
-| `axle_license_tracker_ask_grace_days` | `( int $days )` | Days after the renewal date the link still works. Default 3, 0 to 30 |
-| `axle_license_tracker_ask_email` | `( array $email, array $row )` | The email to the owner: `subject` and `body`, which holds the private link |
-| `axle_license_tracker_skip_reminder` | `( bool $skip, array $row )` | Whether the renewal reminders of a license stop for now. Default false; true once the owner answered |
 | `axle_license_tracker_upgrade_php` | `( string $version )` | The PHP version the Upgrade tab looks ahead to when none is chosen. Default 8.4 |
 | `axle_license_tracker_upgrade_wp` | `( string $version )` | The WordPress version it looks ahead to. Default the installed one |
 | `axle_license_tracker_upgrade_rules` | `( array $rules )` | What the code check looks for: name (a trailing `*` matches a prefix) => `since` PHP version and `kind`, `removed` or `deprecated` |
 | `axle_license_tracker_upgrade_scan_seconds` | `( int $seconds )` | Seconds one check may spend reading plugin files. Default 15, 1 to 120 |
 | `axle_license_tracker_upgrade_rows` | `( array[] $rows, string $php, string $wp )` | The rows of the check, before they are shown |
+| `axle_license_tracker_ask_days` | `( int $days )` | Days before the renewal when the owner is asked. Default 30, 1 to 120 |
+| `axle_license_tracker_ask_grace_days` | `( int $days )` | Days after the renewal date the link still works. Default 3, 0 to 30 |
+| `axle_license_tracker_ask_email` | `( array $email, array $row )` | The email to the owner: `subject` and `body`, which holds the private link |
+| `axle_license_tracker_skip_reminder` | `( bool $skip, array $row )` | Whether the renewal reminders of a license stop for now. Default false; true once the owner answered |
 | `axle_license_tracker_keep_capability` | `( string $capability )` | Who may download or install a kept version. Default `update_plugins` |
 | `axle_license_tracker_keep_window_days` | `( int $days )` | Days before a renewal or expiry when the package is kept. Default 30, 1 to 120 |
 | `axle_license_tracker_keep_max_bytes` | `( int $bytes )` | Largest package kept. Default 50 MB, at least 1 MB |
@@ -297,10 +297,10 @@ Every filtered value is checked again afterwards: numbers are clamped, unknown s
 | `axle_license_tracker_key_seen` | `( string $id, string $old, string $new )` | A detection run saw another key fingerprint than the one on record |
 | `axle_license_tracker_key_changed` | `( string $id, array $entry )` | A key change was recorded: `at`, `by`, `via` (user, cli, cron, request, detected), `from`, `to` (fingerprints) |
 | `axle_license_tracker_let_lapse` | `( array $row, int $user_id )` | A person let a license lapse on purpose |
+| `axle_license_tracker_upgrade_checked` | `( array[] $rows, string $php, string $wp )` | The upgrade check ran |
 | `axle_license_tracker_ask_sent` | `( array $row, bool $ok )` | The owner was emailed |
 | `axle_license_tracker_answered` | `( array $row, string $answer )` | The owner answered, `renew` or `lapse` |
 | `axle_license_tracker_answer_cleared` | `( array $row )` | A person cleared the owner's answer |
-| `axle_license_tracker_upgrade_checked` | `( array[] $rows, string $php, string $wp )` | The upgrade check ran |
 | `axle_license_tracker_package_kept` | `( array $row, string $version, int $size )` | A package was kept |
 | `axle_license_tracker_package_removed` | `( string $id, array $kept )` | A kept package was deleted |
 | `axle_license_tracker_kept_installed` | `( array $row, string $version )` | A kept version was installed |
@@ -382,8 +382,8 @@ add_filter( 'axle_license_tracker_adapters', function ( array $adapters ) {
 | `wp axle-license-tracker feed status\|enable [--hub]\|disable\|regenerate [--yes]` | The calendar feed and its secret link |
 | `wp axle-license-tracker copies [--accept] [--format=]` | Licenses that look like they are on a copy, with each vendor's fix. `--accept` says this address is the real one |
 | `wp axle-license-tracker keys <component> [--format=]` | Who changed the license key, and when, as fingerprints |
-| `wp axle-license-tracker ask <component> [--on\|--off] [--send] [--clear]` | Asks the owner whether to renew, or shows the answer |
 | `wp axle-license-tracker upgrade [--php=<version>] [--wp=<version>] [--format=<format>]` | Premium plugins that are stuck on their version and whether they can follow the upgrade |
+| `wp axle-license-tracker ask <component> [--on\|--off] [--send] [--clear]` | Asks the owner whether to renew, or shows the answer |
 | `wp axle-license-tracker usage <component> [--lapse\|--undo]` | Whether the product is still used, or let the license lapse |
 | `wp axle-license-tracker keep <component> [--on\|--off] [--now] [--install]` | Keeps the newest version the license can download, or installs the kept one |
 
@@ -410,7 +410,6 @@ Uninstalling deletes the options (hub sites, their data and the feed token inclu
 | Record meta `_axle_license_key_history` | Key changes: when, who, fingerprints before and after |
 | Record meta `_axle_license_activity`, `_axle_license_usage_map` | When the plugin was switched on or off, and the shortcodes and blocks it owns |
 | Record meta `_axle_license_ask`, `_axle_license_ask_token`, `_axle_license_answer` | Whether asking is on, the hash and expiry of the link, and the owner's answer with its date |
-| Record meta `_axle_license_keep`, `_axle_license_kept` | Whether keeping is on, and what is kept: version, file, size, checksum |
 | Record meta `_axle_license_keep`, `_axle_license_kept`, `_axle_license_keep_tried` | Whether keeping is on, what is kept (version, file, size, checksum), and the last failed try |
 | `uploads/axle-license-tracker/` | Kept plugin packages, in random folders. Deleted on uninstall |
 

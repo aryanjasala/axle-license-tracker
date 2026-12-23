@@ -1,6 +1,6 @@
 === Axle License Tracker ===
 Contributors: aryanjasala
-Tags: license, premium plugins, renewals, updates, agency
+Tags: license, renewals, plugin updates, premium plugins, agency
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
@@ -8,7 +8,7 @@ Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-See which premium plugins and themes are licensed, which lapsed, which stopped getting updates, and what renews when.
+Which premium plugin license lapsed? See blocked updates, renewal dates and your costs in one list, with email reminders.
 
 == Description ==
 
@@ -84,7 +84,7 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 
 = Keys stay on the site =
 
-The plugin never stores, shows, sends or logs a license key. It reads a vendor's key option only to know a key exists and to make a fingerprint: the first 12 characters of its SHA-256 hash plus the last 4 characters. The fingerprint is enough to spot the same license used on several sites, and not enough to rebuild the key.
+The plugin never stores, shows or logs a license key, and never puts one in a request of its own making. If you turn on "Keep the newest version", it downloads from the address the vendor's updater gave WordPress, and some vendors put the key in that address. It reads a vendor's key option only to know a key exists and to make a fingerprint: the first 12 characters of its SHA-256 hash plus the last 4 characters. The fingerprint is enough to spot the same license used on several sites, and not enough to rebuild the key.
 
 = WP-CLI =
 
@@ -112,6 +112,26 @@ Only when you turn on "Keep the newest version" for a plugin. Then, in the last 
 With the hub off and keeping off, the plugin makes no requests of its own. "Check again" asks WordPress to check for plugin and theme updates, which WordPress does twice a day anyway; that request goes to WordPress.org and to any vendor updater already installed on the site.
 
 == Frequently Asked Questions ==
+
+= If my license ends, do the premium features keep working? =
+
+That is up to the vendor. This plugin does not change or check anything with them. It shows the state the vendor stored on your site, where it can read it, and flags a newer version that is out but cannot be downloaded.
+
+= Why did premium features stop after my license expired? =
+
+Vendors differ. Some only stop updates, some switch features off. The list shows which licenses are expired or blocked, so you can tell if that is the likely cause, and links to where the key is managed.
+
+= I never got a renewal email. How do I keep track of renewals? =
+
+Add the renewal date, or use the one detected, and by default the plugin emails 30, 14, 7 and 1 days before it (a monthly license skips the 30 day one). It goes to the site admin, the people you add and the license's owner. You can also turn on a private calendar feed.
+
+= Will a staging copy use up one of my license activations? =
+
+Reading a license here never activates it, so this plugin takes no seat. When it sees the same key on a new address or on a staging site, it flags the copy and shows what to do, with specific steps for some vendors. Whether a staging site counts is the vendor's rule.
+
+= Does an expired license break the plugin's links or output? =
+
+The tracker cannot know that; ask the vendor. Before you let a license lapse, it shows whether the product is active and, where it can tell, how many posts use its shortcodes or blocks. It cannot see use through settings, fields or forms.
 
 = Does it activate or check licenses with the vendor? =
 
