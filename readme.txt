@@ -4,7 +4,7 @@ Tags: license, premium plugins, renewals, updates, agency
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -207,6 +207,20 @@ No. The code scan reads at most 3 folders deep and 512 KB per file, runs 5 plugi
 6. Renewed, but the site did not notice: why, and the vendor screen that checks the license again.
 
 == Changelog ==
+
+= 1.3.0 =
+* New: ask the owner whether to renew, with a private link
+* New: see which lapsed plugins can follow a PHP upgrade
+* Fix: count content by whole shortcode and block name
+* Fix: stop calling field and form plugins unused
+* Fix: remove the kept package when its plugin is deleted
+* Fix: stop flagging a copy on multi-domain sites
+* Fix: stop the kept zip download truncating behind compression
+* Fix: correct the privacy policy sentence and a translators note
+* Fix: keep an ignore you set on purpose when letting it lapse
+* Fix: keep packages out of the daily reminder job
+* Fix: say that the kept version installs from the stored zip
+* Fix: roll back a failed install of the kept version
 
 = 1.2.0 =
 * New: copies, key history, usage at renewal and kept versions
