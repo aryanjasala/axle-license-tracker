@@ -153,6 +153,17 @@ The edit screen and every renewal reminder say whether the product is still used
 
 A plugin with no shortcode or block, such as a caching plugin, says its use cannot be seen in the content. So does a plugin that keeps its data in fields, forms or settings (ACF PRO, Elementor Pro, Gravity Forms and similar; the list has a filter): it is never called unused for lack of a shortcode in a post, and its reminder does not suggest letting it lapse. Shortcodes seen in one version stay in the saved map until the plugin is updated, so a plugin that registers them on the front end only does not flip the verdict between screens. Settings changes are not tracked. **Let it lapse** (or `wp axle-license-tracker usage <component> --lapse`) ignores the license with a note, so no more reminders come and it leaves the totals. The notice has Undo. A license that is ignored already is left alone, and Undo (or `--undo`) only reverses a "Let it lapse", so an ignore you set on purpose keeps its note and stays.
 
+## Before an upgrade
+
+**Plugins > Licenses > Upgrade** (or `wp axle-license-tracker upgrade --php=8.4 --wp=7.2 --format=csv`) answers one question before you raise PHP or WordPress: which premium plugins cannot be updated because their license lapsed, and which of those look unable to run on the new version. Nothing is run and nothing is sent anywhere.
+
+A premium plugin is **stuck** when its license is expired or not valid, or when WordPress offers a newer version but this site cannot download it. For each one the check reads:
+
+- what the plugin declares: `Requires PHP`, `Requires at least` and `Tested up to`, from the vendor's update data when it has them and else from the plugin header;
+- a token scan of its PHP files (up to 3 folders deep, 512 KB a file, the same limits as the fingerprint scan, 15 seconds in all) for functions and syntax the target PHP removed or deprecated, such as `create_function()`, `each()`, `mysql_*` and string offsets with curly braces. A plugin not read in time shows as not read yet and is read when you reload. Results are cached for a day per plugin version and target.
+
+The verdict is **Can be updated** (a valid license), **Stuck, nothing found**, or **Stuck and not ready** (stuck, with a declared requirement the target does not meet or removed code). That last list is the one to act on first. The code check finds signs, not proof: it cannot see problems that only show at run time. The CSV holds the plugin, version, license state, what it declares, the verdict, the problems and the kept version if there is one. The tab needs the same capability as the rest of the screen.
+
 ## Keeping the update the license paid for
 
 Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <component> --on`). During the daily run, and only from cron or WP-CLI, a plugin that is opted in, not ignored, has a newer version the stored license can download, and renews or expires within 30 days gets its package saved:
@@ -227,6 +238,11 @@ Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <componen
 | `axle_license_tracker_usage_statuses` | `( string[] $statuses )` | Post statuses searched. Default publish, future, private |
 | `axle_license_tracker_usage_data_driven` | `( string[] $folders )` | Plugin folders whose use content cannot show. Their verdict is never "no post uses it". Default ACF PRO, Elementor Pro, Gravity Forms and other field, form and builder plugins |
 | `axle_license_tracker_usage_cache` | `( int $seconds )` | How long a content count is kept. Default 12 hours |
+| `axle_license_tracker_upgrade_php` | `( string $version )` | The PHP version the Upgrade tab looks ahead to when none is chosen. Default 8.4 |
+| `axle_license_tracker_upgrade_wp` | `( string $version )` | The WordPress version it looks ahead to. Default the installed one |
+| `axle_license_tracker_upgrade_rules` | `( array $rules )` | What the code check looks for: name (a trailing `*` matches a prefix) => `since` PHP version and `kind`, `removed` or `deprecated` |
+| `axle_license_tracker_upgrade_scan_seconds` | `( int $seconds )` | Seconds one check may spend reading plugin files. Default 15, 1 to 120 |
+| `axle_license_tracker_upgrade_rows` | `( array[] $rows, string $php, string $wp )` | The rows of the check, before they are shown |
 | `axle_license_tracker_keep_capability` | `( string $capability )` | Who may download or install a kept version. Default `update_plugins` |
 | `axle_license_tracker_keep_window_days` | `( int $days )` | Days before a renewal or expiry when the package is kept. Default 30, 1 to 120 |
 | `axle_license_tracker_keep_max_bytes` | `( int $bytes )` | Largest package kept. Default 50 MB, at least 1 MB |
@@ -263,6 +279,7 @@ Every filtered value is checked again afterwards: numbers are clamped, unknown s
 | `axle_license_tracker_key_seen` | `( string $id, string $old, string $new )` | A detection run saw another key fingerprint than the one on record |
 | `axle_license_tracker_key_changed` | `( string $id, array $entry )` | A key change was recorded: `at`, `by`, `via` (user, cli, cron, request, detected), `from`, `to` (fingerprints) |
 | `axle_license_tracker_let_lapse` | `( array $row, int $user_id )` | A person let a license lapse on purpose |
+| `axle_license_tracker_upgrade_checked` | `( array[] $rows, string $php, string $wp )` | The upgrade check ran |
 | `axle_license_tracker_package_kept` | `( array $row, string $version, int $size )` | A package was kept |
 | `axle_license_tracker_package_removed` | `( string $id, array $kept )` | A kept package was deleted |
 | `axle_license_tracker_kept_installed` | `( array $row, string $version )` | A kept version was installed |
@@ -344,6 +361,7 @@ add_filter( 'axle_license_tracker_adapters', function ( array $adapters ) {
 | `wp axle-license-tracker feed status\|enable [--hub]\|disable\|regenerate [--yes]` | The calendar feed and its secret link |
 | `wp axle-license-tracker copies [--accept] [--format=]` | Licenses that look like they are on a copy, with each vendor's fix. `--accept` says this address is the real one |
 | `wp axle-license-tracker keys <component> [--format=]` | Who changed the license key, and when, as fingerprints |
+| `wp axle-license-tracker upgrade [--php=<version>] [--wp=<version>] [--format=<format>]` | Premium plugins that are stuck on their version and whether they can follow the upgrade |
 | `wp axle-license-tracker usage <component> [--lapse\|--undo]` | Whether the product is still used, or let the license lapse |
 | `wp axle-license-tracker keep <component> [--on\|--off] [--now] [--install]` | Keeps the newest version the license can download, or installs the kept one |
 

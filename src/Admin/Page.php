@@ -87,24 +87,33 @@ class Page implements Service {
 	private CostsScreen $costs_screen;
 
 	/**
+	 * The Upgrade tab.
+	 *
+	 * @var UpgradeScreen|null
+	 */
+	private ?UpgradeScreen $upgrade_screen;
+
+	/**
 	 * Sets up the screen.
 	 *
-	 * @param Tracker     $tracker      Rows.
-	 * @param Details     $details      Manual details.
-	 * @param Settings    $settings     Settings.
-	 * @param Export      $export       Exports.
-	 * @param Hub         $hub          The hub.
-	 * @param HubScreen   $hub_screen   The Sites tab.
-	 * @param CostsScreen $costs_screen The Costs tab.
+	 * @param Tracker            $tracker      Rows.
+	 * @param Details            $details      Manual details.
+	 * @param Settings           $settings     Settings.
+	 * @param Export             $export       Exports.
+	 * @param Hub                $hub          The hub.
+	 * @param HubScreen          $hub_screen   The Sites tab.
+	 * @param CostsScreen        $costs_screen The Costs tab.
+	 * @param UpgradeScreen|null $upgrade_screen The Upgrade tab.
 	 */
-	public function __construct( Tracker $tracker, Details $details, Settings $settings, Export $export, Hub $hub, HubScreen $hub_screen, CostsScreen $costs_screen ) {
-		$this->tracker      = $tracker;
-		$this->details      = $details;
-		$this->settings     = $settings;
-		$this->export       = $export;
-		$this->hub          = $hub;
-		$this->hub_screen   = $hub_screen;
-		$this->costs_screen = $costs_screen;
+	public function __construct( Tracker $tracker, Details $details, Settings $settings, Export $export, Hub $hub, HubScreen $hub_screen, CostsScreen $costs_screen, ?UpgradeScreen $upgrade_screen = null ) {
+		$this->tracker        = $tracker;
+		$this->details        = $details;
+		$this->settings       = $settings;
+		$this->export         = $export;
+		$this->hub            = $hub;
+		$this->hub_screen     = $hub_screen;
+		$this->costs_screen   = $costs_screen;
+		$this->upgrade_screen = $upgrade_screen;
 	}
 
 	/**
@@ -179,6 +188,12 @@ class Page implements Service {
 				'id'      => 'calendar',
 				'title'   => __( 'Calendar feed', 'axle-license-tracker' ),
 				'content' => '<p>' . esc_html__( 'The feed is a private link your calendar app can subscribe to. It lists renewal dates with the product, vendor and cost. It never contains keys or fingerprints.', 'axle-license-tracker' ) . '</p><p>' . esc_html__( 'Anyone with the link can read it. If the link leaks, make a new one: the old one stops working at once.', 'axle-license-tracker' ) . '</p>',
+			);
+		} elseif ( 'upgrade' === $tab ) {
+			$tabs[] = array(
+				'id'      => 'upgrade',
+				'title'   => __( 'Before an upgrade', 'axle-license-tracker' ),
+				'content' => '<p>' . esc_html__( 'Choose the PHP and WordPress version you are moving to. The list shows premium plugins whose license is expired, not valid or whose update is blocked: they cannot get a fix. Of those, the ones that declare a newer requirement or use code the new PHP removed are marked "Stuck and not ready".', 'axle-license-tracker' ) . '</p><p>' . esc_html__( 'The code check only reads files. It never runs a plugin.', 'axle-license-tracker' ) . '</p>',
 			);
 		} elseif ( 'sites' === $tab ) {
 			$tabs[] = array(
@@ -297,6 +312,9 @@ class Page implements Service {
 		} elseif ( 'costs' === $tab ) {
 			$this->render_header( 'costs' );
 			$this->costs_screen->render();
+		} elseif ( 'upgrade' === $tab && $this->upgrade_screen ) {
+			$this->render_header( 'upgrade' );
+			$this->upgrade_screen->render();
 		} elseif ( 'sites' === $tab ) {
 			$this->render_header( 'sites' );
 			$this->hub_screen->render();
@@ -313,7 +331,7 @@ class Page implements Service {
 	/**
 	 * Title, notice and tabs.
 	 *
-	 * @param string $current licenses, costs, sites or settings.
+	 * @param string $current licenses, costs, upgrade, sites or settings.
 	 */
 	private function render_header( string $current ): void {
 		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Licenses', 'axle-license-tracker' ) . '</h1>';
@@ -337,6 +355,7 @@ class Page implements Service {
 		foreach ( array(
 			'licenses' => array( __( 'Licenses', 'axle-license-tracker' ), self::url() ),
 			'costs'    => array( __( 'Costs', 'axle-license-tracker' ), self::url( array( 'tab' => 'costs' ) ) ),
+			'upgrade'  => array( __( 'Upgrade', 'axle-license-tracker' ), self::url( array( 'tab' => 'upgrade' ) ) ),
 			'sites'    => array( __( 'Sites', 'axle-license-tracker' ), self::url( array( 'tab' => 'sites' ) ) ),
 			'settings' => array( __( 'Settings', 'axle-license-tracker' ), self::url( array( 'tab' => 'settings' ) ) ),
 		) as $key => $tab ) {
