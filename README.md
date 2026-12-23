@@ -16,7 +16,7 @@
   <a href="https://github.com/aryanjasala/axle-license-tracker/actions/workflows/plugin-check.yml"><img src="https://github.com/aryanjasala/axle-license-tracker/actions/workflows/plugin-check.yml/badge.svg" alt="Plugin Check"></a>
 </p>
 
-<p align="center">See which premium plugins and themes are licensed, which lapsed, which stopped getting updates, and what renews when.</p>
+<p align="center">Which premium plugin license lapsed? See blocked updates, renewal dates and your costs in one list, with email reminders.</p>
 
 <p align="center">
   <img src=".github/media/demo.gif" alt="Plugins > Licenses: an expired license and a blocked update, then a renewal date and cost added by hand" width="880">
@@ -49,8 +49,8 @@ A typical client site runs 5 to 15 paid plugins and a paid theme, each with its 
 - Whose key is this?: a change to a license key is recorded with who made it, when, and the fingerprints before and after, even a change the vendor's own screen made. A key set by a constant is noticed on the next check. On the hub, a key that one site alone uses, while the sites around it share another, is listed
 - Still worth renewing?: each renewal reminder and the edit screen say whether the product is active and since when, how many posts hold its shortcodes or blocks, and what it costs. "Let it lapse" ignores the license with a note, and can be undone
 - Keep the update the license paid for (opt in per plugin): in the last days before a license ends, the newest package the vendor's updater offers is checked and saved privately on the site. If the license lapses, that version can be downloaded or installed with core's upgrader
-- Ask the owner (per license, off by default): in the last days before a renewal, the owner gets one email with a private link. The page behind it has two buttons, Renew it and Let it lapse. The answer is saved on the license, Let it lapse ignores it with a note and can be undone, and reminders stop for that renewal. The link works once, opening it changes nothing, and it never touches the license itself
 - Before an upgrade (Plugins > Licenses > Upgrade): pick the PHP and WordPress version you are moving to and see which premium plugins are stuck on their version because the license lapsed, and which of those declare a newer requirement or use code the new PHP removed. Downloads as CSV for a client, and runs from WP-CLI
+- Ask the owner (per license, off by default): in the last days before a renewal, the owner gets one email with a private link. The page behind it has two buttons, Renew it and Let it lapse. The answer is saved on the license, Let it lapse ignores it with a note and can be undone, and reminders stop for that renewal. The link works once, opening it changes nothing, and it never touches the license itself
 - WP-CLI for everything (`scan` exits 1 for monitoring), CSV and JSON export, and privacy export and erase
 
 ## Install
@@ -165,7 +165,7 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | | Plugin | What it does |
 | --- | --- | --- |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-page-template-usage/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Page Template Usage](https://github.com/aryanjasala/axle-page-template-usage) | See which template every page uses, and fix the pages on a missing template |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-staging-guard/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Staging Guard](https://github.com/aryanjasala/axle-staging-guard) | Stops staging copies from emailing real people, calling live APIs or getting indexed |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-staging-guard/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Staging Guard](https://github.com/aryanjasala/axle-staging-guard) | Stops staging copies from emailing real people or getting indexed, and can block live API calls |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-category-tag-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Category & Tag Trash](https://github.com/aryanjasala/axle-category-tag-trash) | A trash for categories, tags and custom terms, with undo and full restore |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-read-only-mode/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Read-Only Mode](https://github.com/aryanjasala/axle-read-only-mode) | Read-only mode for WordPress during migrations and deploys |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-block-restore/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Block Restore](https://github.com/aryanjasala/axle-block-restore) | Restore a single block from an old revision, not the whole post |
@@ -178,7 +178,7 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-runtime-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Runtime Doctor](https://github.com/aryanjasala/axle-runtime-doctor) | Check OPcache coverage, the object cache, PHP support and limits, cron and more, with the fix for your host |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-smoke-test/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Smoke Test](https://github.com/aryanjasala/axle-smoke-test) | Check key pages after every update or deploy, see what broke and roll it back |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Everything WordPress deletes for good goes to a trash first, and comes back with its original ID |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Templates, patterns, navigation menus, fonts and deleted users go to a trash first, with their original ID |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Doctor](https://github.com/aryanjasala/block-doctor) | Scan the site for broken blocks and fix them in bulk, with undo. See which posts use each block before you switch a plugin off |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, merge a theme update into them, reset them, send them to Git, move them to another site or lock them |
 | <img src="https://raw.githubusercontent.com/aryanjasala/role-right-sizer/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Role Right-Sizer](https://github.com/aryanjasala/role-right-sizer) | Recommends the smallest role each user needs, from what they actually do |
