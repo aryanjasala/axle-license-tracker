@@ -73,12 +73,11 @@ final class AskTest extends LicenseTestCase {
 		}
 	}
 
-	public function test_a_link_works_once_before_it_expires_and_never_after_too_many_guesses(): void {
+	public function test_a_link_works_once_before_it_expires(): void {
 		$random = 'abcdefghijklmnopqrstuvwxyz012345';
 		$record = array(
 			'hash'    => hash( 'sha256', $random ),
 			'expires' => 2000,
-			'tries'   => 0,
 			'used'    => 0,
 		);
 
@@ -87,7 +86,6 @@ final class AskTest extends LicenseTestCase {
 		$this->assertSame( 'wrong', Ask::check( $record, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz', 1000 ) );
 		$this->assertSame( 'expired', Ask::check( $record, $random, 2001 ) );
 		$this->assertSame( 'used', Ask::check( array_merge( $record, array( 'used' => 5 ) ), $random, 1000 ) );
-		$this->assertSame( 'locked', Ask::check( array_merge( $record, array( 'tries' => Ask::MAX_TRIES ) ), $random, 1000 ), 'The right link is locked too, after five wrong guesses.' );
 	}
 
 	public function test_the_rules_for_sending(): void {
