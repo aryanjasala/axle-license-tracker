@@ -28,6 +28,20 @@ A built-in adapter reads what each vendor already stores. No vendor code runs an
 | ACF PRO | `acf_pro_license` (read with a pattern, never unserialized) or `ACF_PRO_LICENSE`, `acf_pro_license_status` | state, expiry or lifetime |
 | Gravity Forms | `rg_gforms_key` (an md5) or `GF_LICENSE_KEY`, `gform_version_info` | state, expiry, newest version, when it was checked |
 | Envato Market | `envato_market` token | whether a token is there; Envato purchases do not expire |
+| Yoast SEO add-ons | the `wpseo_site_information` transient, matched by the add-on's main file | state, expiry, newest version, renewal link |
+| WPForms | `wpforms_license` (`type` and the error flags) or `WPFORMS_LICENSE_KEY` | state, plan, key fingerprint. No date is stored |
+| WP Rocket | the `wp_rocket_customer_data` and `wp_rocket_licence_rejected` transients, `consumer_key` in `wp_rocket_settings` or `WP_ROCKET_KEY` | state, expiry, renews by itself, key fingerprint |
+| Brainstorm Force (Astra Pro and others) | `brainstrom_products`, matched by plugin file or theme folder | state, key fingerprint. No date is stored |
+
+The Yoast SEO, WPForms, WP Rocket and Brainstorm Force formats were read from each vendor's public source (Yoast SEO 29.2, WPForms Lite 2.0.6, WP Rocket 3.24.5, bsf-core 1.29.11) and tested with stored values in those shapes, not with paid copies.
+
+- A value in a shape the reader does not know reads as unknown with "Could not read: this version stores its license in a new way", and `axle_license_tracker_reading_unreadable` fires. No date is guessed.
+- Yoast SEO and WP Rocket keep their answer for one day. The plugin saves the last good reading in the license record. When the answer is gone, that reading shows with its age. It never counts as expired just because the answer is gone, and a date that has passed since reads as unknown.
+- A vendor's own expired or invalid flag wins over a date, including one entered by hand, and the row says that they disagree.
+- Yoast rows with the same renewal link and expiry belong to one subscription. A cost entered on one counts once in the totals and the forecast, unless a different cost is entered on another.
+- On multisite, Brainstorm Force licenses activated in network admin are read from the main site.
+
+The list shows "Read from Yoast SEO" under a license read this way, and "Typed by Mia" next to a renewal date a person entered.
 
 The EDD prefix is the folder name with underscores (`my-addon` reads `my_addon_license_key`), then the folder name as is, then the main file's name.
 
@@ -52,7 +66,7 @@ For premium and bundled components, whatever the license says:
 
 Vendor, plan, bought from, owner, owner email, renewal date, billing cycle (yearly, monthly, lifetime, one-off), cost and currency, auto-renew, seats bought, where the license is managed, account email, invoice link and notes. "Bought from" is vendor, Envato, reseller or GPL club. The last two get a warning, since those builds usually have no official updates.
 
-What you enter wins over what was detected, and the list marks it "set by hand". Costs are stored as whole numbers in minor units (19900 for 199.00 USD), never as floats. The yearly cost tile adds monthly costs times 12 and yearly costs per currency; lifetime and one-off costs are left out. Currencies are never converted.
+What you enter wins over what was detected, and the list marks it "set by hand", or "Typed by" and the person's name for a renewal date. Costs are stored as whole numbers in minor units (19900 for 199.00 USD), never as floats. The yearly cost tile adds monthly costs times 12 and yearly costs per currency; lifetime and one-off costs are left out. Currencies are never converted.
 
 ## Reminders
 
@@ -202,6 +216,7 @@ Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <componen
 | `axle_license_tracker_vendors` | `( array $vendors )` | Known vendors: `id`, `name`, `slugs`, `authors`, `license_url` |
 | `axle_license_tracker_component_type` | `( string $type, array $component, array $detection )` | A component's type: directory, premium, bundled, custom or unknown |
 | `axle_license_tracker_license_state` | `( string $state, array $component, array $license )` | A component's license state, before renewal dates make it expiring |
+| `axle_license_tracker_reading` | `( array $state, array $component, string $adapter_id )` | What an adapter read, after the last good reading is filled in. The answer is checked again: an unknown state reads as unknown and a fingerprint that is not one is dropped |
 | `axle_license_tracker_update_risk` | `( string $risk, array $component, string[] $signals )` | A component's update risk: ok, watch, at-risk or blocked |
 | `axle_license_tracker_silent_days` | `( int $days )` | Days an updater may stay silent. Default 30, 1 to 365 |
 | `axle_license_tracker_stale_version_days` | `( int $days )` | Days on one version before "watch". Default 180, 1 to 3650 |
@@ -274,6 +289,7 @@ Every filtered value is checked again afterwards: numbers are clamped, unknown s
 
 | Action | Arguments | When |
 | --- | --- | --- |
+| `axle_license_tracker_reading_unreadable` | `( string $adapter_id, array $component )` | A vendor stores its license data in a shape the reader does not know |
 | `axle_license_tracker_detected` | `( array $rows )` | After each detection run, with every component row |
 | `axle_license_tracker_state_changed` | `( array $row, string $old, string $new )` | A license state changed. `$old` is `''` the first time |
 | `axle_license_tracker_risk_changed` | `( array $row, string $old, string $new )` | An update risk changed |
@@ -364,7 +380,7 @@ add_filter( 'axle_license_tracker_adapters', function ( array $adapters ) {
 
 | Command | What it does |
 | --- | --- |
-| `wp axle-license-tracker list [--state=] [--risk=] [--vendor=] [--all] [--fields=] [--format=]` | Premium components, or every component with `--all` |
+| `wp axle-license-tracker list [--state=] [--risk=] [--vendor=] [--all] [--fields=] [--format=]` | Premium components, or every component with `--all`. The `read_from` column says "Read from Yoast SEO" or "Typed by" a person |
 | `wp axle-license-tracker show <component> [--format=]` | Everything about one component |
 | `wp axle-license-tracker scan` | Checks again; exits with 1 when a license is expired or an update is blocked or at risk |
 | `wp axle-license-tracker expiring [--days=30] [--format=]` | What renews soon, and what expired |

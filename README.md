@@ -34,7 +34,7 @@ A typical client site runs 5 to 15 paid plugins and a paid theme, each with its 
 ## Features
 
 - Finds the premium ones: WordPress.org plugins are recognised from the update data WordPress already has. Premium ones from an `Update URI` header, a vendor updater in the update data, an updater or licensing SDK in their code (Freemius, EDD Software Licensing, Plugin Update Checker, WooCommerce API Manager, StellarWP Uplink, SureCart, Appsero, Brainstorm Force) or a known vendor. Plugins a theme ships through TGM Plugin Activation are marked bundled
-- Reads license state without touching it: built-in readers for Freemius, EDD Software Licensing, WooCommerce.com, Elementor Pro, ACF PRO, Gravity Forms and Envato Market. No vendor code runs, no request goes out, no seat is used. Every state says how old it is
+- Reads license state without touching it: built-in readers for Freemius, EDD Software Licensing, WooCommerce.com, Elementor Pro, ACF PRO, Gravity Forms, Envato Market, Yoast SEO add-ons, WPForms, WP Rocket and Brainstorm Force (Astra Pro). The list says which were read and how many of your premium plugins that covers. No vendor code runs, no request goes out, no seat is used. Every state says how old it is
 - Update risk: blocked when a newer version is out but cannot be downloaded, at risk when the vendor knows a newer version the site is not offered or the updater has been silent for 30 days, watch for a version unchanged for 180 days
 - Renewals and costs: renewal date, cost and currency (stored in minor units, never converted), billing cycle, owner, seats, account and invoice links. What you enter wins, and the list shows which values were set by hand
 - Reminders: 30, 14, 7 and 1 days before a renewal date, each sent once, in the site's date format, plus an email when a license expires or an update is blocked, and an optional monthly digest
@@ -131,9 +131,10 @@ src/
 ├── Updates.php          the update transients, and when updaters answered
 ├── Scanner.php          the bounded code scan
 ├── Classifier.php       directory, premium, bundled, custom
-├── Adapters/            the seven license readers
+├── Adapters/            the eleven license readers
 ├── Risk.php             update risk
 ├── Tracker.php          one row per component, and syncing
+├── Readings.php         the last good reading of a vendor
 ├── Upgrade.php          one-time moves of stored data
 ├── Licenses.php         axle_license_record records
 ├── Copies.php           copies of the site, and each vendor's fix
