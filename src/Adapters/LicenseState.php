@@ -90,9 +90,38 @@ final class LicenseState {
 	public string $note;
 
 	/**
+	 * Plan the vendor stored, such as `pro`, or ''.
+	 *
+	 * @var string
+	 */
+	public string $plan;
+
+	/**
+	 * The vendor stores this license in a way the reader does not know.
+	 *
+	 * @var bool
+	 */
+	public bool $unreadable;
+
+	/**
+	 * The vendor has nothing to say right now, so the last good reading may stand in.
+	 *
+	 * @var bool
+	 */
+	public bool $recall;
+
+	/**
+	 * Which subscription this license belongs to, so one that covers several
+	 * plugins is counted once. A short hash, or ''.
+	 *
+	 * @var string
+	 */
+	public string $subscription;
+
+	/**
 	 * Builds a state. Pass the key as `key` to have it fingerprinted; it is not kept.
 	 *
-	 * @param array $fields state, expires, checked, stale, key or fingerprint, latest, auto_renew, seats, seats_used, note.
+	 * @param array $fields state, expires, checked, stale, key or fingerprint, latest, auto_renew, seats, seats_used, note, plan, unreadable, recall, subscription.
 	 */
 	public function __construct( array $fields = array() ) {
 		$state             = (string) ( $fields['state'] ?? 'unknown' );
@@ -108,6 +137,11 @@ final class LicenseState {
 		$this->seats_used  = max( 0, (int) ( $fields['seats_used'] ?? 0 ) );
 		$this->note        = (string) ( $fields['note'] ?? '' );
 
+		$this->plan         = isset( $fields['plan'] ) && is_scalar( $fields['plan'] ) ? substr( sanitize_key( (string) $fields['plan'] ), 0, 40 ) : '';
+		$this->unreadable   = ! empty( $fields['unreadable'] );
+		$this->recall       = ! empty( $fields['recall'] );
+		$this->subscription = isset( $fields['subscription'] ) && is_string( $fields['subscription'] ) && preg_match( '/^[a-z0-9:]{1,40}$/', $fields['subscription'] ) ? $fields['subscription'] : '';
+
 		// A stored "valid" with an expiry in the past is expired.
 		if ( 'valid' === $this->state && self::is_past( $this->expires ) ) {
 			$this->state = 'expired';
@@ -121,16 +155,20 @@ final class LicenseState {
 	 */
 	public function to_array(): array {
 		return array(
-			'state'       => $this->state,
-			'expires'     => $this->expires,
-			'checked'     => $this->checked,
-			'stale'       => $this->stale,
-			'fingerprint' => $this->fingerprint,
-			'latest'      => $this->latest,
-			'auto_renew'  => $this->auto_renew,
-			'seats'       => $this->seats,
-			'seats_used'  => $this->seats_used,
-			'note'        => $this->note,
+			'state'        => $this->state,
+			'expires'      => $this->expires,
+			'checked'      => $this->checked,
+			'stale'        => $this->stale,
+			'fingerprint'  => $this->fingerprint,
+			'latest'       => $this->latest,
+			'auto_renew'   => $this->auto_renew,
+			'seats'        => $this->seats,
+			'seats_used'   => $this->seats_used,
+			'note'         => $this->note,
+			'plan'         => $this->plan,
+			'unreadable'   => $this->unreadable,
+			'recall'       => $this->recall,
+			'subscription' => $this->subscription,
 		);
 	}
 
