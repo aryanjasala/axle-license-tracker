@@ -282,6 +282,7 @@ Opt in per plugin on its edit screen (or `wp axle-license-tracker keep <componen
 | `axle_license_tracker_keep_budget_bytes` | `( int $bytes )` | Disk space all kept packages may use. Default 250 MB, at least 1 MB |
 | `axle_license_tracker_keep_backoff_days` | `( int[] $days )` | Days to wait after the first, second and later failed tries. Default 1, 3, 7 |
 | `axle_license_tracker_keep_unpacked_bytes` | `( int $bytes )` | Most a kept package may unpack to. Default ten times the size limit |
+| `axle_license_tracker_works_with` | `( array $pair )` | The "Works well with Update Rehearsal" line above the footer: `name`, `url` and `text`, where `%s` becomes the linked name. It is hidden once that plugin is active. Return an empty array to hide it always |
 
 Every filtered value is checked again afterwards: numbers are clamped, unknown states and types fall back to the detected one, and an empty capability falls back to the default.
 
@@ -320,6 +321,7 @@ Every filtered value is checked again afterwards: numbers are clamped, unknown s
 | `axle_license_tracker_package_kept` | `( array $row, string $version, int $size )` | A package was kept |
 | `axle_license_tracker_package_removed` | `( string $id, array $kept )` | A kept package was deleted |
 | `axle_license_tracker_kept_installed` | `( array $row, string $version )` | A kept version was installed |
+| `axle_license_tracker_before_footer` | none | Fires above the footer of the plugin's own screens |
 
 ### JavaScript (`wp.hooks`, on Plugins > Licenses)
 

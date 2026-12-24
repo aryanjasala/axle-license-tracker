@@ -13,6 +13,7 @@ use AryanX\Axle\LicenseTracker\Admin\DashboardWidget;
 use AryanX\Axle\LicenseTracker\Admin\HubScreen;
 use AryanX\Axle\LicenseTracker\Admin\Page;
 use AryanX\Axle\LicenseTracker\Admin\PluginsScreen;
+use AryanX\Axle\LicenseTracker\Admin\FamilyLine;
 use AryanX\Axle\LicenseTracker\Cli\Command;
 use AryanX\Axle\LicenseTracker\Cli\FeedCommand;
 use AryanX\Axle\LicenseTracker\Cli\HubCommand;
@@ -312,6 +313,7 @@ final class Plugin {
 			new DashboardWidget( $this->tracker ),
 			new SiteHealth( $this->tracker, $this->hub ),
 			new ReportController( $this->report ),
+			new FamilyLine(),
 		);
 
 		foreach ( $services as $service ) {
