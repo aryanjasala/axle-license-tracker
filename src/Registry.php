@@ -9,12 +9,16 @@ namespace AryanX\Axle\LicenseTracker;
 
 use AryanX\Axle\LicenseTracker\Adapters\AcfPro;
 use AryanX\Axle\LicenseTracker\Adapters\Adapter;
+use AryanX\Axle\LicenseTracker\Adapters\BrainstormForce;
 use AryanX\Axle\LicenseTracker\Adapters\EddSoftwareLicensing;
 use AryanX\Axle\LicenseTracker\Adapters\ElementorPro;
 use AryanX\Axle\LicenseTracker\Adapters\EnvatoMarket;
 use AryanX\Axle\LicenseTracker\Adapters\Freemius;
 use AryanX\Axle\LicenseTracker\Adapters\GravityForms;
 use AryanX\Axle\LicenseTracker\Adapters\WooCommerce;
+use AryanX\Axle\LicenseTracker\Adapters\WpForms;
+use AryanX\Axle\LicenseTracker\Adapters\WpRocket;
+use AryanX\Axle\LicenseTracker\Adapters\Yoast;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -41,7 +45,7 @@ class Registry {
 			return $this->adapters;
 		}
 
-		$built_in = array( new ElementorPro(), new AcfPro(), new GravityForms(), new WooCommerce(), new EnvatoMarket(), new Freemius(), new EddSoftwareLicensing() );
+		$built_in = array( new ElementorPro(), new AcfPro(), new GravityForms(), new Yoast(), new WpForms(), new WpRocket(), new BrainstormForce(), new WooCommerce(), new EnvatoMarket(), new Freemius(), new EddSoftwareLicensing() );
 
 		/**
 		 * Filters the license adapters. Add an object that implements

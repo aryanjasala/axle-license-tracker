@@ -185,7 +185,7 @@ final class DetectionTest extends LicenseTestCase {
 		);
 		$registry = new Registry();
 		$this->assertSame( 'mine', array_keys( $registry->all() )[0] );
-		$this->assertCount( 8, $registry->all() );
+		$this->assertCount( 12, $registry->all() );
 		$this->assertSame( $custom, $registry->for_component( $this->plugin( 'mine/mine.php' ), array() ) );
 		$this->assertNull( $registry->for_component( $this->plugin( 'other/other.php' ), array() ) );
 
