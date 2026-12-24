@@ -94,6 +94,13 @@ class Tracker {
 	private Settings $settings;
 
 	/**
+	 * Adapter readings.
+	 *
+	 * @var Readings
+	 */
+	private Readings $readings;
+
+	/**
 	 * Rows built in this request.
 	 *
 	 * @var array<string, array>|null
@@ -125,6 +132,7 @@ class Tracker {
 		$this->licenses   = $licenses;
 		$this->bundles    = $bundles;
 		$this->settings   = $settings;
+		$this->readings   = new Readings( $licenses );
 	}
 
 	/**
@@ -215,6 +223,8 @@ class Tracker {
 			$rows[ $id ] = $this->build( $component, $versions[ $id ] ?? array(), $bundled, $bundler, $window, $today, $now );
 		}
 
+		$rows = self::share_costs( $rows );
+
 		uasort(
 			$rows,
 			static function ( array $a, array $b ): int {
@@ -277,6 +287,7 @@ class Tracker {
 				continue;
 			}
 			$this->licenses->ensure( $id );
+			$this->readings->remember( $id );
 			$old_fp = (string) $this->licenses->meta( $id, '_axle_license_key_fp', '' );
 			if ( $old_fp !== $row['fingerprint'] ) {
 				/**
@@ -448,7 +459,7 @@ class Tracker {
 			if ( 'blocked' === $row['risk'] ) {
 				++$totals['blocked'];
 			}
-			if ( null !== $row['cost'] && '' !== $row['currency'] ) {
+			if ( null !== $row['cost'] && '' !== $row['currency'] && empty( $row['cost_shared'] ) ) {
 				$yearly = Details::yearly( (int) $row['cost'], $row['cycle'] );
 				if ( null !== $yearly ) {
 					$totals['costs'][ $row['currency'] ] = ( $totals['costs'][ $row['currency'] ] ?? 0 ) + $yearly;
@@ -458,6 +469,35 @@ class Tracker {
 		ksort( $totals['costs'] );
 
 		return $totals;
+	}
+
+	/**
+	 * Marks the rows whose subscription is already counted on another row, so
+	 * one plan that covers several plugins costs once. A different cost that a
+	 * person entered still counts.
+	 *
+	 * @param array<string, array> $rows Rows.
+	 * @return array<string, array>
+	 */
+	public static function share_costs( array $rows ): array {
+		$counted = array();
+		foreach ( $rows as $row ) {
+			if ( '' !== $row['subscription'] && ! $row['ignored'] && null !== $row['cost'] && ! isset( $counted[ $row['subscription'] ] ) ) {
+				$counted[ $row['subscription'] ] = $row;
+			}
+		}
+		foreach ( $rows as $id => $row ) {
+			$first = $counted[ $row['subscription'] ] ?? null;
+			if ( ! $first || $first['id'] === $row['id'] || $row['ignored'] ) {
+				continue;
+			}
+			if ( null === $row['cost'] || array( $row['cost'], $row['currency'], $row['cycle'] ) === array( $first['cost'], $first['currency'], $first['cycle'] ) ) {
+				$rows[ $id ]['cost_shared'] = true;
+				$rows[ $id ]['shared_with'] = $first['name'];
+			}
+		}
+
+		return $rows;
 	}
 
 	/**
@@ -478,7 +518,7 @@ class Tracker {
 		$adapter   = '' !== $detection['adapter'] ? $this->registry->get( $detection['adapter'] ) : null;
 
 		if ( $adapter ) {
-			$license = $adapter->read( $component )->to_array();
+			$license = $this->readings->read( $adapter, $component );
 		} elseif ( 'premium' === $detection['type'] ) {
 			$license = ( new LicenseState(
 				array(
@@ -524,6 +564,7 @@ class Tracker {
 		$renewal    = $pick( 'renewal', $details['renewal'] ?? null, 'lifetime' === $license['expires'] ? '' : $license['expires'] );
 		$auto_renew = $pick( 'auto_renew', $details['auto_renew'] ?? null, $license['auto_renew'] );
 		$seats      = $pick( 'seats', $details['seats'] ?? null, $license['seats'] );
+		$plan       = $pick( 'plan', $details['plan'] ?? null, $license['plan'] ?? '' );
 		$cycle      = (string) ( $details['cycle'] ?? ( 'lifetime' === $license['expires'] ? 'lifetime' : '' ) );
 		$note       = $license['note'];
 
@@ -549,6 +590,27 @@ class Tracker {
 					$note = __( 'The renewal date entered by hand has passed, but the vendor still says the license is valid. Mark it as renewed to move the date on.', 'axle-license-tracker' );
 				}
 			}
+		}
+
+		// The vendor's stored state wins over a later date entered by hand.
+		if ( $adapter && in_array( $state, array( 'expired', 'invalid' ), true ) && 'manual' === ( $sources['renewal'] ?? '' ) && (string) $renewal >= $today ) {
+			$note = trim( $note . ' ' . __( 'The vendor\'s own check disagrees with the date entered by hand.', 'axle-license-tracker' ) );
+		}
+
+		// Read by itself: the adapter found a state or a date.
+		$auto_read = $adapter && ( '' !== $license['expires'] || in_array( $license['state'], array( 'valid', 'expired', 'invalid', 'missing' ), true ) );
+		$typed_by  = '';
+		if ( 'manual' === ( $sources['renewal'] ?? '' ) ) {
+			$user     = get_userdata( (int) $this->licenses->meta( $id, '_axle_license_saved_by', 0 ) );
+			$typed_by = $user ? (string) $user->display_name : '';
+		}
+		$read_from = '';
+		if ( $auto_read ) {
+			/* translators: %s: vendor, such as Yoast SEO. */
+			$read_from = sprintf( __( 'Read from %s', 'axle-license-tracker' ), $adapter->label() );
+		} elseif ( 'manual' === ( $sources['renewal'] ?? '' ) ) {
+			/* translators: %s: person's name. */
+			$read_from = '' !== $typed_by ? sprintf( __( 'Typed by %s', 'axle-license-tracker' ), $typed_by ) : __( 'Typed by hand', 'axle-license-tracker' );
 		}
 
 		// Expiring: a valid or unknown license that renews within the reminder window.
@@ -605,7 +667,13 @@ class Tracker {
 			'auto_renew'      => (string) $auto_renew,
 			'seats'           => '' === $seats ? 0 : (int) $seats,
 			'seats_used'      => $license['seats_used'],
-			'plan'            => (string) ( $details['plan'] ?? '' ),
+			'plan'            => (string) $plan,
+			'read_from'       => $read_from,
+			'auto_read'       => (bool) $auto_read,
+			'typed_by'        => $typed_by,
+			'subscription'    => (string) ( $license['subscription'] ?? '' ),
+			'cost_shared'     => false,
+			'shared_with'     => '',
 			'purchase_source' => $source_key,
 			'purchase_flag'   => '' !== $source_key && ! empty( $purchase[ $source_key ]['flag'] ),
 			'owner'           => (string) ( $details['owner'] ?? '' ),

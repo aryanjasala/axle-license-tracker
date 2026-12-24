@@ -180,6 +180,10 @@ final class Forecast {
 		}
 
 		foreach ( $rows as $row ) {
+			// Counted on the other row of the same subscription.
+			if ( ! empty( $row['cost_shared'] ) ) {
+				continue;
+			}
 			$item  = array(
 				'name'     => (string) $row['name'],
 				'site'     => (string) ( $row['site_label'] ?? '' ),

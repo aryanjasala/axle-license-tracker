@@ -18,14 +18,14 @@ class Report {
 	/**
 	 * Fields of each component in the report.
 	 */
-	public const FIELDS = array( 'id', 'kind', 'name', 'version', 'active', 'type', 'vendor', 'sdk', 'source', 'state', 'state_note', 'as_of', 'stale', 'expires', 'latest', 'risk', 'risk_signals', 'renewal', 'days_left', 'cycle', 'cost', 'currency', 'auto_renew', 'seats', 'seats_used', 'plan', 'purchase_source', 'owner', 'fingerprint', 'ignored', 'sources' );
+	public const FIELDS = array( 'id', 'kind', 'name', 'version', 'active', 'type', 'vendor', 'sdk', 'source', 'state', 'state_note', 'as_of', 'stale', 'expires', 'latest', 'risk', 'risk_signals', 'renewal', 'days_left', 'cycle', 'cost', 'currency', 'auto_renew', 'seats', 'seats_used', 'plan', 'purchase_source', 'owner', 'fingerprint', 'ignored', 'sources', 'cost_shared' );
 
 	/**
 	 * Fields of each component a hub may read over REST: what the license is, its
 	 * state, renewal date, cost and key fingerprint. Never a key, a person, a note
 	 * or a server detail.
 	 */
-	public const REMOTE_FIELDS = array( 'id', 'kind', 'name', 'version', 'type', 'vendor', 'state', 'risk', 'expires', 'renewal', 'days_left', 'cycle', 'cost', 'currency', 'auto_renew', 'seats', 'seats_used', 'fingerprint', 'ignored' );
+	public const REMOTE_FIELDS = array( 'id', 'kind', 'name', 'version', 'type', 'vendor', 'state', 'risk', 'expires', 'renewal', 'days_left', 'cycle', 'cost', 'currency', 'auto_renew', 'seats', 'seats_used', 'fingerprint', 'ignored', 'cost_shared' );
 
 	/**
 	 * Extra fields in the admin's own export.
