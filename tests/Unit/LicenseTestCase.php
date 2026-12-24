@@ -74,6 +74,11 @@ abstract class LicenseTestCase extends TestCase {
 			}
 		);
 		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+		Functions\when( 'get_userdata' )->alias(
+			static function ( $id ) {
+				return 1 === (int) $id ? (object) array( 'display_name' => 'Mia' ) : false;
+			}
+		);
 		Functions\when( 'wp_get_environment_type' )->justReturn( 'production' );
 		Functions\when( 'esc_url_raw' )->returnArg();
 		Functions\when( 'wp_http_validate_url' )->alias(

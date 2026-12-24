@@ -32,7 +32,7 @@ final class Command {
 	/**
 	 * Columns in `list`.
 	 */
-	private const COLUMNS = array( 'id', 'name', 'version', 'type', 'vendor', 'state', 'expires', 'risk', 'renewal', 'cost', 'currency', 'owner' );
+	private const COLUMNS = array( 'id', 'name', 'version', 'type', 'vendor', 'state', 'expires', 'risk', 'renewal', 'cost', 'currency', 'owner', 'read_from' );
 
 	/**
 	 * Rows.

@@ -26,7 +26,9 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 
 **Reads the license state, never changes it:**
 
-* Built-in readers for Freemius, EDD Software Licensing, WooCommerce.com, Elementor Pro, ACF PRO, Gravity Forms and Envato Market read what the vendor already stores on the site. No vendor code runs and no request goes out, so reading can never use up a seat.
+* Built-in readers for Freemius, EDD Software Licensing, WooCommerce.com, Elementor Pro, ACF PRO, Gravity Forms, Envato Market, the paid Yoast SEO add-ons, WPForms, WP Rocket and Brainstorm Force (Astra Pro) read what the vendor already stores on the site. No vendor code runs and no request goes out, so reading can never use up a seat.
+* WPForms and Brainstorm Force store no renewal date, so you add it once. A stored value in a shape a reader does not know says it could not be read, and no date is guessed.
+* The list says which licenses it read and which dates a person typed, and counts how many of your premium plugins were read by themselves.
 * States: valid, expiring, expired, invalid, no key, unknown. Each one says how old it is, such as "as of 3 days ago", because stored status is what the vendor said last time, not now.
 
 **Tells you when updates stop arriving:**

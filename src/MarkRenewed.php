@@ -267,6 +267,14 @@ class MarkRenewed implements Service {
 				return __( 'Open the plugin\'s Account screen and sync the license, so Freemius stores the new status.', 'axle-license-tracker' );
 			case 'woocommerce':
 				return __( 'Open WooCommerce > Extensions > My subscriptions and refresh it, so WooCommerce reads the renewed subscription.', 'axle-license-tracker' );
+			case 'yoast':
+				return __( 'Open the Plugins screen, which makes Yoast SEO ask MyYoast again, so it stores the new date.', 'axle-license-tracker' );
+			case 'wpforms':
+				return __( 'Open WPForms > Settings and refresh the license key there, so WPForms stores the new status.', 'axle-license-tracker' );
+			case 'wp-rocket':
+				return __( 'Open Settings > WP Rocket and refresh the account there, so WP Rocket stores the new date.', 'axle-license-tracker' );
+			case 'brainstorm':
+				return __( 'Open the Brainstorm Force license screen and activate the key again, so it stores the new status.', 'axle-license-tracker' );
 			case 'edd-sl':
 				return __( 'Open the plugin\'s license screen and activate the key again, so its updater stores the new status.', 'axle-license-tracker' );
 			default:

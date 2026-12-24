@@ -46,7 +46,7 @@ const mails = () => {
 };
 
 /** The component fields of the REST report a hub reads (Report::REMOTE_FIELDS). */
-const REMOTE_FIELDS = [ 'id', 'kind', 'name', 'version', 'type', 'vendor', 'state', 'risk', 'expires', 'renewal', 'days_left', 'cycle', 'cost', 'currency', 'auto_renew', 'seats', 'seats_used', 'fingerprint', 'ignored' ];
+const REMOTE_FIELDS = [ 'id', 'kind', 'name', 'version', 'type', 'vendor', 'state', 'risk', 'expires', 'renewal', 'days_left', 'cycle', 'cost', 'currency', 'cost_shared', 'auto_renew', 'seats', 'seats_used', 'fingerprint', 'ignored' ];
 
 /** Ids of the sites in the hub. */
 const listedIds = () => JSON.parse( wp( 'axle-license-tracker', 'hub', 'list', '--format=json' ) ).map( ( site ) => site.id );
@@ -226,7 +226,7 @@ test.describe( 'Axle License Tracker', () => {
 		await page.goto( SCREEN );
 		const edd = row( page, ID.edd );
 		await expect( edd.locator( '.axle-license-state-expiring' ) ).toHaveText( 'Expiring' );
-		await expect( edd ).toContainText( 'set by hand' );
+		await expect( edd ).toContainText( 'Typed by admin' );
 		// Dates are shown relative, with the exact date in the title and the datetime.
 		const due = edd.locator( `time.axle-time[datetime^="${ renewal }"]` );
 		await expect( due ).toHaveText( /^in (\d+ (days?|hours?)|1 week)$/ );

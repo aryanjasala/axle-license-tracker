@@ -152,7 +152,7 @@ final class Overview {
 		$currencies = array();
 		$vendors    = array();
 		foreach ( $rows as $row ) {
-			if ( null === $row['cost'] || '' === $row['currency'] ) {
+			if ( null === $row['cost'] || '' === $row['currency'] || ! empty( $row['cost_shared'] ) ) {
 				continue;
 			}
 			$yearly = Details::yearly( (int) $row['cost'], (string) $row['cycle'] );

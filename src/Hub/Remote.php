@@ -250,6 +250,7 @@ class Remote {
 			'seats'       => max( 0, min( 1000000, (int) $scalar( 'seats' ) ) ),
 			'seats_used'  => max( 0, min( 1000000, (int) $scalar( 'seats_used' ) ) ),
 			'fingerprint' => preg_match( '/^[A-Za-z0-9._-]{1,40}$/', $scalar( 'fingerprint' ) ) ? $scalar( 'fingerprint' ) : '',
+			'cost_shared' => ! empty( $in['cost_shared'] ),
 		);
 	}
 
