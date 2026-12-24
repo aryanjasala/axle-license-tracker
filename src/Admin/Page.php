@@ -466,6 +466,7 @@ class Page implements Service {
 		echo '</ul>';
 
 		$this->render_filters( 'all' === $view ? $all : $tracked, $filters, $view );
+		self::render_read_count( $tracked );
 
 		if ( ! $rows ) {
 			echo '<div class="axle-empty axle-license-empty"><p>' . esc_html( array_filter( $filters ) ? __( 'Nothing matches these filters. Clear them to see every license.', 'axle-license-tracker' ) : Messages::get( 'no_premium' ) ) . '</p>';
@@ -491,6 +492,29 @@ class Page implements Service {
 		echo '</tbody></table>';
 
 		$this->render_exports();
+	}
+
+	/**
+	 * How many premium plugins and themes were read without typing.
+	 *
+	 * @param array<string, array> $tracked Tracked rows.
+	 */
+	private static function render_read_count( array $tracked ): void {
+		$premium = array_filter(
+			$tracked,
+			static function ( array $row ): bool {
+				return 'premium' === $row['type'] && ! $row['ignored'];
+			}
+		);
+		if ( ! $premium ) {
+			return;
+		}
+
+		printf(
+			'<p class="axle-license-read-count">%s</p>',
+			/* translators: 1: number read by itself, 2: number of premium plugins and themes. */
+			esc_html( sprintf( __( 'Read automatically: %1$d of %2$d', 'axle-license-tracker' ), count( array_filter( array_column( $premium, 'auto_read' ) ) ), count( $premium ) ) )
+		);
 	}
 
 	/**
@@ -804,6 +828,9 @@ class Page implements Service {
 		if ( '' !== $row['state_note'] ) {
 			echo '<br><span class="axle-license-muted">' . esc_html( $row['state_note'] ) . '</span>';
 		}
+		if ( $row['auto_read'] ) {
+			echo '<br><span class="axle-license-muted axle-license-read-from">' . esc_html( $row['read_from'] ) . '</span>';
+		}
 		if ( '' !== $row['fingerprint'] ) {
 			/* translators: %s: key fingerprint. */
 			echo '<br><span class="axle-license-muted axle-license-fp">' . esc_html( sprintf( __( 'Key: %s', 'axle-license-tracker' ), Display::fingerprint( $row['fingerprint'] ) ) ) . '</span>';
@@ -820,7 +847,13 @@ class Page implements Service {
 		// Renews.
 		echo '<td class="column-renews" data-colname="' . esc_attr( $columns['renews'] ) . '">';
 		if ( '' !== $row['renewal'] ) {
-			echo wp_kses( Parts::date( $row['renewal'] ), Parts::allowed_html() ) . wp_kses( Display::source( $row, 'renewal' ), Parts::allowed_html() );
+			echo wp_kses( Parts::date( $row['renewal'] ), Parts::allowed_html() );
+			if ( '' !== $row['typed_by'] ) {
+				/* translators: %s: person's name. */
+				echo ' <span class="axle-license-src">' . esc_html( sprintf( __( 'Typed by %s', 'axle-license-tracker' ), $row['typed_by'] ) ) . '</span>';
+			} else {
+				echo wp_kses( Display::source( $row, 'renewal' ), Parts::allowed_html() );
+			}
 		} elseif ( 'lifetime' === $row['cycle'] ) {
 			echo esc_html__( 'Lifetime', 'axle-license-tracker' );
 		}
@@ -837,7 +870,12 @@ class Page implements Service {
 
 		// Cost.
 		$cycles = self::cycles();
-		echo '<td class="column-cost" data-colname="' . esc_attr( $columns['cost'] ) . '">' . wp_kses( Display::cost( $row['cost'], $row['currency'], '' !== $row['cycle'] ? '/ ' . ( $cycles[ $row['cycle'] ] ?? $row['cycle'] ) : '' ), Parts::allowed_html() ) . '</td></tr>';
+		echo '<td class="column-cost" data-colname="' . esc_attr( $columns['cost'] ) . '">' . wp_kses( Display::cost( $row['cost'], $row['currency'], '' !== $row['cycle'] ? '/ ' . ( $cycles[ $row['cycle'] ] ?? $row['cycle'] ) : '' ), Parts::allowed_html() );
+		if ( $row['cost_shared'] ) {
+			/* translators: %s: plugin name. */
+			echo '<br><span class="axle-license-muted axle-license-shared">' . esc_html( sprintf( __( 'Same subscription as %s, counted once', 'axle-license-tracker' ), $row['shared_with'] ) ) . '</span>';
+		}
+		echo '</td></tr>';
 	}
 
 	/**
@@ -924,7 +962,7 @@ class Page implements Service {
 				return (string) $input[ $field ];
 			}
 			// Fields detection can fill show only what was entered by hand.
-			if ( in_array( $field, array( 'vendor', 'renewal', 'auto_renew', 'seats' ), true ) && 'manual' !== ( $row['sources'][ $field ] ?? '' ) ) {
+			if ( in_array( $field, array( 'vendor', 'renewal', 'auto_renew', 'seats', 'plan' ), true ) && 'manual' !== ( $row['sources'][ $field ] ?? '' ) ) {
 				return '';
 			}
 			if ( 'cost' === $field ) {
@@ -973,6 +1011,7 @@ class Page implements Service {
 			'renewal'    => 'detected' === ( $row['sources']['renewal'] ?? '' ) ? $row['renewal'] : '',
 			'auto_renew' => 'detected' === ( $row['sources']['auto_renew'] ?? '' ) ? $row['auto_renew'] : '',
 			'seats'      => 'detected' === ( $row['sources']['seats'] ?? '' ) ? (string) $row['seats'] : '',
+			'plan'       => 'detected' === ( $row['sources']['plan'] ?? '' ) ? $row['plan'] : '',
 		);
 
 		$field_row = function ( string $field, string $kind ) use ( $errors, $labels, $help, $detects, $value ): void {
