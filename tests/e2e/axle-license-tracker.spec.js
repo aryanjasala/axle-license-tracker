@@ -226,7 +226,7 @@ test.describe( 'Axle License Tracker', () => {
 		await page.goto( SCREEN );
 		const edd = row( page, ID.edd );
 		await expect( edd.locator( '.axle-license-state-expiring' ) ).toHaveText( 'Expiring' );
-		await expect( edd ).toContainText( 'set by hand' );
+		await expect( edd ).toContainText( 'Typed by admin' );
 		// Dates are shown relative, with the exact date in the title and the datetime.
 		const due = edd.locator( `time.axle-time[datetime^="${ renewal }"]` );
 		await expect( due ).toHaveText( /^in (\d+ (days?|hours?)|1 week)$/ );
